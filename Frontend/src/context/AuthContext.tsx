@@ -1,4 +1,5 @@
-import { ClerkProvider, useAuth, useClerk, useUser } from '@clerk/clerk-react'
+import { esMX } from '@clerk/localizations'
+import { ClerkProvider, useAuth, useClerk, useUser } from '@clerk/react'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { UserProfile, UserRole } from '../types'
 import {
@@ -11,6 +12,25 @@ import {
 
 const DEMO_STORAGE_KEY = 'aguaflow_demo_auth_v2'
 const ROLE_STORAGE_KEY = 'aguaflow_role_v2'
+
+// Clerk con la marca de AguaFlow y compacto (cabe en pantalla sin scroll).
+const CLERK_APPEARANCE = {
+  variables: {
+    colorPrimary: '#0A7C7A',
+    colorForeground: '#0B2545',
+    colorMutedForeground: '#46607A',
+    colorDanger: '#A3261B',
+    colorBackground: '#FFFFFF',
+    colorInput: '#EDF2F6',
+    colorBorder: '#D5DEE6',
+    fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif',
+    borderRadius: '0.75rem',
+  },
+  options: {
+    socialButtonsVariant: 'blockButton' as const,
+    unsafe_disableDevelopmentModeWarnings: true,
+  },
+}
 
 function readStoredRole(): UserRole | null {
   try {
@@ -191,7 +211,12 @@ function DemoAuthBridge({ children }: { children: ReactNode }) {
 export function AppAuthProvider({ children }: { children: ReactNode }) {
   if (IS_CLERK_ENABLED) {
     return (
-      <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY} afterSignOutUrl="/login">
+      <ClerkProvider
+        publishableKey={CLERK_PUBLISHABLE_KEY}
+        afterSignOutUrl="/login"
+        localization={esMX}
+        appearance={CLERK_APPEARANCE}
+      >
         <ClerkAuthBridge>{children}</ClerkAuthBridge>
       </ClerkProvider>
     )

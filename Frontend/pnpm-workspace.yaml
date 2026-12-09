@@ -1,2 +1,3 @@
 allowBuilds:
   '@clerk/shared': false
+  '@reown/appkit': false

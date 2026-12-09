@@ -10,7 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@clerk/clerk-react": "^5.61.3",
+    "@clerk/localizations": "^4.29.2",
+    "@clerk/react": "^6.20.1",
     "@reown/appkit": "^2.0.0",
     "@reown/appkit-adapter-ethers": "^2.0.0",
     "@tailwindcss/vite": "^4.3.5",
