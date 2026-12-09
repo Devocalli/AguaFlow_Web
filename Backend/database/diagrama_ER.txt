@@ -1,0 +1,155 @@
+AguaFlow · Diagrama Entidad-Relación
+=====================================
+
+Dos formas de verlo:
+  1) El dibujo ASCII de abajo (se lee en cualquier editor).
+  2) El bloque DBML del final: pégalo en https://dbdiagram.io/d  para verlo
+     como diagrama gráfico.
+
+                         +---------------------------+
+                         |        households         |
+                         +---------------------------+
+                         | PK id            serial   |
+                         | UQ clerk_user_id text     |
+                         |    name          text     |
+                         |    role          text     |  solicitante | vecino | proveedor
+                         |    address       text     |
+                         |    wallet_address text    |
+                         |    created_at    tstz     |
+                         +---------------------------+
+                            |1                    |1
+              organiza      |                     |  participa
+                            |N                    |N
++---------------------------+--+       +----------+------------------+
+|            orders            |1     N|        order_members        |
++------------------------------+-------+-----------------------------+
+| PK id               serial   |       | PK id               serial  |
+| FK organizer_id  -> households       | FK order_id      -> orders  |
+|    raw_text         text     |       | FK household_id  -> households
+|    liters_total     int      |       |    liters           int     |
+|    zone             text     |       |    share            numeric |
+|    time_window      text     |       |    accepted_version int     |
+|    max_budget       numeric  |       |    payment_status   text    |  none|confirmed|refunded
+|    status           text     |       |    payment_mode     text    |  simulated|tangem
+| FK provider_id   -> providers|       | UQ idem_key         text    |
+|    version          int      |       |    tx_hash          text    |
+|    provider_accepted_version |       |    paid_amount      numeric |
+|    total_price      numeric  |       |    paid_at          tstz    |
+| UQ invite_code      text     |       |    delivered_liters int     |
+|    created_at       tstz     |       |    evidence_url     text    |
+|    updated_at       tstz     |       |    delivery_status  text    |  pending|delivered|confirmed|disputed
++------------------------------+       |    confirmed_liters int     |
+     |N            |1                  |    note             text    |
+     |             |                   | UQ (order_id, household_id) |
+     | asignada a  | registra          +-----------------------------+
+     |1            |N
++----+-------------+---+       +------------------------------+
+|      providers       |1     N|       negotiation_log        |
++----------------------+-------+------------------------------+
+| PK id        serial  |       | PK id            serial      |
+|    name      text    |       | FK order_id   -> orders      |
+|    zone      text    |       | FK provider_id-> providers   |
+|    capacity_l int    |       |    round         int         |
+|    price_per_1000 num|       |    offer         numeric     |
+|    fixed_fee  numeric|       |    message       text        |
+|    min_total  numeric|       |    created_at    tstz        |
+|    wallet_address txt|       +------------------------------+
+| UQ clerk_user_id text|
+|    active    bool    |
+|    created_at tstz   |
++----------------------+
+
+Relaciones
+----------
+households 1 ── N orders           (organizer_id: quien crea el pedido)
+households 1 ── N order_members    (cada hogar tiene su parte en cada pedido)
+orders     1 ── N order_members    (ON DELETE CASCADE)
+providers  1 ── N orders           (provider_id: pipa elegida por la negociación)
+orders     1 ── N negotiation_log  (rondas de la negociación, ON DELETE CASCADE)
+providers  1 ── N negotiation_log
+
+Máquina de estados de orders.status
+-----------------------------------
+ draft ──negotiate──> offered ──(proveedor + todos aceptan misma versión)──> accepted
+   │                     │                                                     │
+   └──negotiate──> no_offer                                         (todos pagan)
+                                                                               v
+ cancelled <──(organizador, antes de funded)──                              funded
+                                                                               │
+                                                  (todos confirman o disputan) v
+                                                                           delivered ──> settled
+
+DBML (para dbdiagram.io)
+------------------------
+Table households {
+  id serial [pk]
+  clerk_user_id text [unique, not null]
+  name text
+  role text [note: 'solicitante | vecino | proveedor']
+  address text
+  wallet_address text
+  created_at timestamptz
+}
+
+Table providers {
+  id serial [pk]
+  name text
+  zone text
+  capacity_l int
+  price_per_1000 numeric
+  fixed_fee numeric
+  min_total numeric
+  wallet_address text
+  clerk_user_id text [unique]
+  active boolean
+  created_at timestamptz
+}
+
+Table orders {
+  id serial [pk]
+  organizer_id int [ref: > households.id]
+  raw_text text
+  liters_total int
+  zone text
+  time_window text
+  max_budget numeric
+  status text
+  provider_id int [ref: > providers.id]
+  version int
+  provider_accepted_version int
+  total_price numeric
+  invite_code text [unique]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table order_members {
+  id serial [pk]
+  order_id int [ref: > orders.id]
+  household_id int [ref: > households.id]
+  liters int
+  share numeric
+  accepted_version int
+  payment_status text
+  payment_mode text
+  idem_key text [unique]
+  tx_hash text
+  paid_amount numeric
+  paid_at timestamptz
+  delivered_liters int
+  evidence_url text
+  delivery_status text
+  confirmed_liters int
+  note text
+  indexes { (order_id, household_id) [unique] }
+}
+
+Table negotiation_log {
+  id serial [pk]
+  order_id int [ref: > orders.id]
+  provider_id int [ref: > providers.id]
+  round int
+  offer numeric
+  message text
+  created_at timestamptz
+}
