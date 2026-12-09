@@ -32,37 +32,41 @@ const CLERK_APPEARANCE = {
   },
 }
 
-function readStoredRole(): UserRole | null {
+function asRole(raw: unknown): UserRole | null {
+  return raw === 'solicitante' || raw === 'vecino' || raw === 'proveedor' ? raw : null
+}
+
+// El rol se guarda POR CUENTA (antes era uno solo para todo el navegador, así que
+// si alguien elegía "Tengo una pipa", cualquier cuenta abría en modo pipa).
+function readStoredRole(userId: string | undefined): UserRole | null {
+  if (!userId) return null
   try {
-    const raw = localStorage.getItem(ROLE_STORAGE_KEY)
-    if (raw === 'solicitante' || raw === 'vecino' || raw === 'proveedor') {
-      return raw
-    }
+    localStorage.removeItem(ROLE_STORAGE_KEY) // clave vieja compartida
+    return asRole(localStorage.getItem(`${ROLE_STORAGE_KEY}:${userId}`))
   } catch {
-    // ignore storage errors
+    return null
   }
-  return null
 }
 
 function ClerkAuthBridge({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, user: clerkUser } = useUser()
   const { getToken: clerkGetToken } = useAuth()
   const clerk = useClerk()
-  const [roleOverride, setRoleOverride] = useState<UserRole | null>(() => readStoredRole())
+  // Rol elegido en esta sesión (para cambiar al instante, antes de que Clerk responda).
+  const [roleOverride, setRoleOverride] = useState<{ uid: string; role: UserRole } | null>(null)
 
-  const metaRole = clerkUser?.unsafeMetadata?.role
-  const validMetaRole: UserRole | null =
-    metaRole === 'solicitante' || metaRole === 'vecino' || metaRole === 'proveedor'
-      ? metaRole
-      : null
-
-  const effectiveRole = roleOverride ?? validMetaRole
+  const uid = clerkUser?.id
+  const effectiveRole: UserRole | null =
+    (roleOverride && roleOverride.uid === uid ? roleOverride.role : null) ??
+    asRole(clerkUser?.unsafeMetadata?.role) ??
+    readStoredRole(uid)
 
   const selectRole = useCallback(
     async (role: UserRole) => {
-      setRoleOverride(role)
+      if (!clerkUser) return
+      setRoleOverride({ uid: clerkUser.id, role })
       try {
-        localStorage.setItem(ROLE_STORAGE_KEY, role)
+        localStorage.setItem(`${ROLE_STORAGE_KEY}:${clerkUser.id}`, role)
       } catch {
         // ignore
       }
@@ -91,11 +95,6 @@ function ClerkAuthBridge({ children }: { children: ReactNode }) {
   }, [clerkGetToken])
 
   const signOut = useCallback(async () => {
-    try {
-      localStorage.removeItem(ROLE_STORAGE_KEY)
-    } catch {
-      // ignore
-    }
     setRoleOverride(null)
     await clerk.signOut()
   }, [clerk])

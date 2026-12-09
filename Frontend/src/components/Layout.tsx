@@ -130,6 +130,42 @@ export function Layout() {
               </button>
             )}
 
+            {isClerkEnabled && (
+              <div
+                role="group"
+                aria-label="Cómo usas AguaFlow"
+                className="flex items-center gap-1 rounded-xl border border-line bg-surface-sunken p-1"
+              >
+                {(
+                  [
+                    ['solicitante', 'Necesito agua', Droplets],
+                    ['proveedor', 'Tengo una pipa', Truck],
+                  ] as const
+                ).map(([r, label, Icon]) => {
+                  const active = r === 'proveedor' ? user.role === 'proveedor' : user.role !== 'proveedor'
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      aria-pressed={active}
+                      title={label}
+                      onClick={() => {
+                        if (!active) void handleSwitchRole(r)
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition ${
+                        active
+                          ? 'bg-surface-raised text-turquesa-700 shadow-2xs'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden />
+                      <span className="hidden sm:inline">{label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
             {isClerkEnabled ? (
               <UserButton />
             ) : (
