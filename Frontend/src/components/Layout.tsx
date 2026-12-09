@@ -170,6 +170,7 @@ export function Layout() {
               })}
             </nav>
 
+            {!isClerkEnabled && (
             <div className="flex items-center gap-1 md:hidden">
               {(['solicitante', 'vecino', 'proveedor'] as const).map((r) => (
                 <button
@@ -186,6 +187,7 @@ export function Layout() {
                 </button>
               ))}
             </div>
+            )}
           </div>
         </div>
       </header>

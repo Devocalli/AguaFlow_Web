@@ -44,7 +44,7 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: FRONTEND_URL          # https://aguaflow-web.onrender.com (sin "/" final)
+      - key: FRONTEND_URL          # https://aguaflow-web.onrender.com (sin "/" final; varias con comas)
         sync: false
 
   # ------------------------------------------------------------- frontend
@@ -67,7 +67,7 @@ services:
         value: "false"
       - key: VITE_CLERK_PUBLISHABLE_KEY   # pública (pk_test_…)
         value: pk_test_YW11c2VkLXNoYXJrLTU4MTcuY2xlcmsuYWNjb3VudHMuZGV2JA
-      - key: VITE_API_URL          # https://aguaflow-api.onrender.com (sin "/" final)
+      - key: VITE_API_URL          # URL de la API: https://aguaflow-api.onrender.com (sin "/" final)
         sync: false
       - key: VITE_WALLETCONNECT_PROJECT_ID   # opcional: botón Tangem (cloud.reown.com)
         sync: false

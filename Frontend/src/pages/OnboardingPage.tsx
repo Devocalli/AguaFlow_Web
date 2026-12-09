@@ -1,6 +1,6 @@
-import { CheckCircle2, Truck, UserCheck, Users } from 'lucide-react'
+import { CheckCircle2, Truck, UserCheck } from 'lucide-react'
 import { Logo } from '../components/Logo'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getHomePathForRole, peekNext, takeNext, useAppAuth } from '../context/authState'
 import type { UserRole } from '../types'
@@ -13,31 +13,34 @@ const ROLES: Array<{
 }> = [
   {
     role: 'solicitante',
-    title: 'Solicitante / Organizadora',
-    subtitle: 'Inicias el pedido con el agente, compartes link y aceptas tu parte.',
+    title: 'Necesito agua',
+    subtitle: 'Pides una pipa en el mapa, invitas a tus vecinos por WhatsApp y cada quien paga su parte.',
     icon: UserCheck,
   },
   {
-    role: 'vecino',
-    title: 'Vecino que coopera',
-    subtitle: 'Te unes con link de invitación, reservas litros y pagas solo tu aporte.',
-    icon: Users,
-  },
-  {
     role: 'proveedor',
-    title: 'Proveedor (Dueño / Repartidor)',
-    subtitle: 'Aceptas pedidos fondeados y registras entregas por casa con foto.',
+    title: 'Tengo una pipa',
+    subtitle: 'El agente define tu tarifa contigo, recibes pedidos ya fondeados y entregas con foto.',
     icon: Truck,
   },
 ]
 
 export function OnboardingPage() {
   const { user, selectRole } = useAppAuth()
+  // Los vecinos solo existen por invitación: no es un rol que se elija aquí.
   const [selected, setSelected] = useState<UserRole>(
-    user?.role ?? (peekNext()?.startsWith('/unirse') ? 'vecino' : 'solicitante'),
+    user?.role === 'proveedor' ? 'proveedor' : 'solicitante',
   )
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
+  const autoJoin = useRef(false)
+
+  // Llegó por un link de invitación: entra directo como cliente y regresa al link.
+  useEffect(() => {
+    if (autoJoin.current || !peekNext()?.startsWith('/unirse')) return
+    autoJoin.current = true
+    void selectRole('solicitante').then(() => navigate(takeNext() ?? '/', { replace: true }))
+  }, [navigate, selectRole])
 
   async function handleSave() {
     setSaving(true)
@@ -58,14 +61,14 @@ export function OnboardingPage() {
             <span className="titulo-lg text-ink">AguaFlow</span>
           </div>
           <h1 className="mt-3 titulo-xl text-ink">
-            Elige tu rol en AguaFlow
+            ¿Cómo vas a usar AguaFlow?
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
             Cada hogar acepta, paga y confirma únicamente su propia parte.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {ROLES.map((item) => {
             const Icon = item.icon
             const active = selected === item.role
