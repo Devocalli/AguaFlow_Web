@@ -83,6 +83,25 @@ curl https://aguaflow-api.onrender.com/health      # {"db":true,"ok":true}
 
 ## e) Clerk
 
+**Valores de AguaFlow** (app `app_3NFnBQekd0LmJTzQFyc1dPjPUd6`, instancia de desarrollo; nada de esto es secreto):
+
+| Servicio en Render | Variable | Valor |
+|---|---|---|
+| Backend | `CLERK_JWKS_URL` | `https://amused-shark-5817.clerk.accounts.dev/.well-known/jwks.json` |
+| Backend | `CLERK_ISSUER` | `https://amused-shark-5817.clerk.accounts.dev` |
+| Backend | `DEMO_CLAIM_PROVIDERS` | `1` (la cuenta con rol proveedor toma "Pipas Don Beto") |
+| Frontend | `VITE_CLERK_PUBLISHABLE_KEY` | `pk_test_YW11c2VkLXNoYXJrLTU4MTcuY2xlcmsuYWNjb3VudHMuZGV2JA` |
+| Frontend | `VITE_DEMO_PROVIDER_ID` | `1` |
+
+La `CLERK_SECRET_KEY` (`sk_test_…`) **no se usa** en este proyecto: el backend valida
+los tokens con el JWKS público. No la pongas en el front ni en el repo.
+
+En el dashboard de Clerk > **Domains / Allowed origins** agrega la URL del front en
+Render si Clerk la rechaza. Las variables `VITE_*` se leen al compilar: después de
+cambiarlas en Render hay que hacer **Manual Deploy** del front.
+
+Pasos genéricos:
+
 1. En el dashboard de Clerk > **API Keys** (o **Configure > Developers > API keys**) toma el *Frontend API URL*: `https://<tu-dominio-clerk>`.
 2. `CLERK_ISSUER` = `https://<tu-dominio-clerk>` (sin `/` final).
 3. `CLERK_JWKS_URL` = `https://<tu-dominio-clerk>/.well-known/jwks.json`.
