@@ -113,7 +113,7 @@ export function LoginPage() {
                   <div className="flex items-center gap-3">
                     <UserCheck className="h-5 w-5 text-turquesa-600" />
                     <div>
-                      <p className="text-sm font-bold">Lupita · Solicitante</p>
+                      <p className="text-sm font-bold">Necesito agua · Solicitante</p>
                       <p className="text-xs text-ink-subtle">Crea pedido, invita y busca pipa</p>
                     </div>
                   </div>
@@ -128,7 +128,7 @@ export function LoginPage() {
                   <div className="flex items-center gap-3">
                     <Users className="h-5 w-5 text-turquesa-600" />
                     <div>
-                      <p className="text-sm font-bold">Ariana · Vecina</p>
+                      <p className="text-sm font-bold">Necesito agua · Invitado</p>
                       <p className="text-xs text-ink-subtle">Se une por link, acepta y paga su parte</p>
                     </div>
                   </div>
@@ -143,7 +143,7 @@ export function LoginPage() {
                   <div className="flex items-center gap-3">
                     <Truck className="h-5 w-5 text-en-entrega" />
                     <div>
-                      <p className="text-sm font-bold">Don Beto · Proveedor</p>
+                      <p className="text-sm font-bold">Tengo una pipa · Proveedor</p>
                       <p className="text-xs text-ink-subtle">Acepta pedidos y registra entrega con foto</p>
                     </div>
                   </div>

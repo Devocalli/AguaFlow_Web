@@ -130,22 +130,22 @@ function createSeedOrders(): Record<string, Order> {
   const seed: Order = recalculateOrder({
     id: 'ord-demo-1',
     invite_code: 'SAUCES5000',
-    organizer_id: 'user-lupita',
-    organizer_name: 'Lupita Morales',
+    organizer_id: 'user-solicitante',
+    organizer_name: 'Solicitante',
     raw_text:
-      'Necesitamos 5,000 litros para hoy en dos casas contiguas en Col. Del Valle, máximo $1,000 entre ambas.',
+      'Necesitamos 5,000 litros para hoy en dos casas contiguas en Iztapalapa, máximo $1,000 entre ambas.',
     liters: 2500,
-    zone: 'Col. Del Valle, Calle Sauces',
+    zone: 'Iztapalapa',
     schedule: 'Hoy · 15:00 – 18:00',
     max_budget: 1000,
     status: 'confirmed',
     members: [
       {
-        id: 'mem-lupita',
-        user_id: 'user-lupita',
-        name: 'Lupita Morales',
+        id: 'mem-solicitante',
+        user_id: 'user-solicitante',
+        name: 'Solicitante',
         role: 'solicitante',
-        address: 'Calle Sauces #42, Col. Del Valle',
+        address: 'Casa #1, Iztapalapa',
         liters: 2500,
         amount_mxn: 0,
         accepted: false,
@@ -362,8 +362,8 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
     const parsed = parsePromptToFields(text)
     const id = `ord-${Date.now().toString(36)}`
     const code = `AGUA${Math.floor(1000 + Math.random() * 9000)}`
-    const organizerId = user?.id ?? 'user-lupita'
-    const organizerName = user?.name ?? 'Lupita Morales'
+    const organizerId = user?.id ?? 'user-solicitante'
+    const organizerName = user?.name ?? 'Solicitante'
     const initialMemberLiters = parsed.liters >= 4000 ? Math.round(parsed.liters / 2) : parsed.liters
 
     const created: Order = recalculateOrder({
@@ -427,8 +427,8 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
     const order = Object.values(db).find((o) => o.invite_code.toUpperCase() === code)
     if (!order) throw new ApiError(404, 'No existe un grupo con ese código de invitación.')
 
-    const joinUserId = user?.id ?? 'user-ariana'
-    const joinName = user?.name ?? 'Ariana Gómez'
+    const joinUserId = user?.id ?? 'user-vecino'
+    const joinName = user?.name ?? 'Vecino invitado'
 
     const existing = order.members.find((m) => m.user_id === joinUserId)
     let nextMembers: Member[]
@@ -579,8 +579,8 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
     const quote = mockQuotes(lat, lng, liters).quotes.find((qq) => qq.provider_id === Number(body.provider_id))
     if (!quote) throw new ApiError(404, 'Esa pipa ya no está disponible.')
     const id = `ord-${Date.now().toString(36)}`
-    const organizerId = user?.id ?? 'user-lupita'
-    const organizerName = user?.name ?? 'Lupita Morales'
+    const organizerId = user?.id ?? 'user-solicitante'
+    const organizerName = user?.name ?? 'Solicitante'
     const scheduledAt = body.scheduled_at ? String(body.scheduled_at) : null
     const address = String(body.address ?? '') || 'Iztapalapa, CDMX'
     const created: Order = recalculateOrder({
@@ -751,10 +751,10 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
         {
           id: `log-1-${Date.now()}`,
           round: 1,
-          provider_name: 'Pipas Don Beto',
+          provider_name: 'Proveedor A',
           price_mxn: minViable + 150,
           status: 'counteroffer',
-          message: `Ronda 1: Don Beto ofrece $${(minViable + 150).toLocaleString('es-MX')} MXN por ${totalLiters.toLocaleString('es-MX')} L (fuera de tu tope de $${order.max_budget.toLocaleString('es-MX')}).`,
+          message: `Ronda 1: Proveedor A ofrece $${(minViable + 150).toLocaleString('es-MX')} MXN por ${totalLiters.toLocaleString('es-MX')} L (fuera de tu tope de $${order.max_budget.toLocaleString('es-MX')}).`,
           timestamp: nowStamp(),
         },
         {
@@ -786,10 +786,10 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
       {
         id: `log-1-${Date.now()}`,
         round: 1,
-        provider_name: 'Pipas Don Beto',
+        provider_name: 'Proveedor A',
         price_mxn: agreedTotal + 150,
         status: 'counteroffer',
-        message: `Ronda 1: Don Beto ofrece $${(agreedTotal + 150).toLocaleString('es-MX')} MXN por ${totalLiters.toLocaleString('es-MX')} L. El agente contraoferta respetando tu tope de $${order.max_budget.toLocaleString('es-MX')}.`,
+        message: `Ronda 1: Proveedor A ofrece $${(agreedTotal + 150).toLocaleString('es-MX')} MXN por ${totalLiters.toLocaleString('es-MX')} L. El agente contraoferta respetando tu tope de $${order.max_budget.toLocaleString('es-MX')}.`,
         timestamp: nowStamp(),
       },
       {
@@ -812,7 +812,7 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
         provider: {
           id: 'prov-pipas-del-valle',
           name: 'Pipas del Valle',
-          owner_name: 'Don Carlos Méndez',
+          owner_name: 'Representante autorizado',
           wallet_address: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
         },
         total_mxn: agreedTotal,

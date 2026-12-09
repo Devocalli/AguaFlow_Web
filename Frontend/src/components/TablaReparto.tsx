@@ -39,9 +39,10 @@ export function TablaReparto({
           </thead>
           <tbody className="divide-y divide-line">
             {members.map((m) => {
+              const isBackendData = members.some((x) => x.user_id.startsWith('hh-'))
               const isMine =
                 m.user_id === currentUserId ||
-                (currentUserRole !== 'proveedor' && m.role === currentUserRole)
+                (!isBackendData && currentUserRole !== 'proveedor' && m.role === currentUserRole)
               return (
                 <tr
                   key={m.id}

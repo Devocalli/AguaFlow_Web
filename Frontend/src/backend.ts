@@ -161,7 +161,7 @@ const profileSynced = new Set<string>()
 async function ensureProfile(ctx: Ctx): Promise<void> {
   const u = ctx.user
   if (!u) return
-  const key = `${u.id}:${u.role}:${ctx.token ? 'tok' : 'demo'}`
+  const key = `${u.id}:${u.role}:${u.name}:${ctx.token ? 'tok' : 'demo'}`
   if (profileSynced.has(key)) return
   const usingDemoHeader = !ctx.token || ctx.token.startsWith('demo-token:')
   // Los usuarios demo ya están sembrados con su rol y nombre.
@@ -209,7 +209,7 @@ function mapMember(m: BMember, o: BOrder, me: UserProfile | null): Member {
   return {
     id: String(m.id),
     user_id: userIdFor(m, me),
-    name: m.name ?? `Hogar ${m.household_id}`,
+    name: (m.is_me && me?.name ? me.name : null) ?? m.name ?? `Hogar ${m.household_id}`,
     role: m.is_organizer ? 'solicitante' : 'vecino',
     address: '',
     liters: m.liters,
@@ -292,7 +292,8 @@ export function mapOrder(o: BOrder, me: UserProfile | null): Order {
     id: String(o.id),
     invite_code: o.invite_code,
     organizer_id: organizer ? userIdFor(organizer, me) : `hh-${o.organizer_id}`,
-    organizer_name: organizer?.name ?? '',
+    organizer_name:
+      (organizer?.is_me && me?.name ? me.name : null) ?? organizer?.name ?? '',
     raw_text: o.raw_text ?? '',
     liters: o.liters_total,
     zone: o.zone ?? '',
@@ -515,7 +516,7 @@ export async function backendApi<T>(
     const settlement: Settlement = {
       order_id: String(o.id),
       member_id: String(row.member_id),
-      member_name: row.name ?? '',
+      member_name: user?.name || row.name || '',
       paid: row.paid,
       released: row.released,
       held: row.retained + row.pending,

@@ -8,21 +8,21 @@ export const IS_CLERK_ENABLED = CLERK_PUBLISHABLE_KEY.length > 0
 
 export const DEMO_USERS: Record<UserRole, UserProfile> = {
   solicitante: {
-    id: 'user-lupita',
-    name: 'Lupita Morales',
-    email: 'lupita@aguaflow.demo',
+    id: 'user-solicitante',
+    name: 'Solicitante',
+    email: 'solicitante@aguaflow.local',
     role: 'solicitante',
   },
   vecino: {
-    id: 'user-ariana',
-    name: 'Ariana Gómez',
-    email: 'ariana@aguaflow.demo',
+    id: 'user-vecino',
+    name: 'Vecino invitado',
+    email: 'vecino@aguaflow.local',
     role: 'vecino',
   },
   proveedor: {
     id: 'user-proveedor',
-    name: 'Pipas Don Beto',
-    email: 'carlos@pipasdelvalle.demo',
+    name: 'Proveedor de pipa',
+    email: 'proveedor@aguaflow.local',
     role: 'proveedor',
   },
 }

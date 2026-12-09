@@ -10,7 +10,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Logo } from './Logo'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { resetMockDb, USE_MOCKS } from '../api'
 import { getHomePathForRole, useAppAuth } from '../context/authState'
 import type { UserRole } from '../types'
@@ -95,7 +95,17 @@ export function Layout() {
           </div>
 
           <div className="flex items-center gap-2">
-            {!isClerkEnabled && (
+            {isClerkEnabled ? (
+              <div className="hidden items-center gap-2 sm:flex">
+                <span className="text-xs font-semibold text-ink">{user.name}</span>
+                <Link
+                  to="/onboarding"
+                  className="rounded-lg border border-line bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink-muted hover:bg-surface hover:text-ink"
+                >
+                  {user.role === 'proveedor' ? 'Tengo una pipa' : 'Necesito agua'} · Cambiar rol
+                </Link>
+              </div>
+            ) : (
             <div className="hidden items-center gap-1 rounded-xl border border-line bg-surface-sunken p-1 md:flex">
               {(['solicitante', 'vecino', 'proveedor'] as const).map((r) => (
                 <button
@@ -109,9 +119,9 @@ export function Layout() {
                   }`}
                 >
                   {r === 'solicitante'
-                    ? 'Lupita'
+                    ? 'Solicitante'
                     : r === 'vecino'
-                      ? 'Ariana'
+                      ? 'Vecino'
                       : 'Proveedor'}
                 </button>
               ))}
@@ -170,7 +180,14 @@ export function Layout() {
               })}
             </nav>
 
-            {!isClerkEnabled && (
+            {isClerkEnabled ? (
+              <Link
+                to="/onboarding"
+                className="text-xs font-semibold text-turquesa-700 sm:hidden"
+              >
+                {user.role === 'proveedor' ? 'Tengo una pipa' : 'Necesito agua'} · Cambiar rol
+              </Link>
+            ) : (
             <div className="flex items-center gap-1 md:hidden">
               {(['solicitante', 'vecino', 'proveedor'] as const).map((r) => (
                 <button
@@ -183,7 +200,7 @@ export function Layout() {
                       : 'bg-surface-raised text-ink-muted ring-1 ring-line'
                   }`}
                 >
-                  {r === 'solicitante' ? 'Lupita' : r === 'vecino' ? 'Ariana' : 'Prov.'}
+                  {r === 'solicitante' ? 'Solicitante' : r === 'vecino' ? 'Vecino' : 'Proveedor'}
                 </button>
               ))}
             </div>
