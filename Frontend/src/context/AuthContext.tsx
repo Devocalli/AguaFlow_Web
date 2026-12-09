@@ -1,0 +1,200 @@
+import { ClerkProvider, useAuth, useClerk, useUser } from '@clerk/clerk-react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import type { UserProfile, UserRole } from '../types'
+import {
+  AuthContext,
+  CLERK_PUBLISHABLE_KEY,
+  DEMO_USERS,
+  IS_CLERK_ENABLED,
+  type AuthContextValue,
+} from './authState'
+
+const DEMO_STORAGE_KEY = 'aguaflow_demo_auth_v2'
+const ROLE_STORAGE_KEY = 'aguaflow_role_v2'
+
+function readStoredRole(): UserRole | null {
+  try {
+    const raw = localStorage.getItem(ROLE_STORAGE_KEY)
+    if (raw === 'solicitante' || raw === 'vecino' || raw === 'proveedor') {
+      return raw
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null
+}
+
+function ClerkAuthBridge({ children }: { children: ReactNode }) {
+  const { isLoaded, isSignedIn, user: clerkUser } = useUser()
+  const { getToken: clerkGetToken } = useAuth()
+  const clerk = useClerk()
+  const [roleOverride, setRoleOverride] = useState<UserRole | null>(() => readStoredRole())
+
+  const metaRole = clerkUser?.unsafeMetadata?.role
+  const validMetaRole: UserRole | null =
+    metaRole === 'solicitante' || metaRole === 'vecino' || metaRole === 'proveedor'
+      ? metaRole
+      : null
+
+  const effectiveRole = roleOverride ?? validMetaRole
+
+  const selectRole = useCallback(
+    async (role: UserRole) => {
+      setRoleOverride(role)
+      try {
+        localStorage.setItem(ROLE_STORAGE_KEY, role)
+      } catch {
+        // ignore
+      }
+      if (clerkUser) {
+        try {
+          await clerkUser.update({
+            unsafeMetadata: {
+              ...clerkUser.unsafeMetadata,
+              role,
+            },
+          })
+        } catch {
+          // Si metadata no está habilitada, se mantiene en localStorage
+        }
+      }
+    },
+    [clerkUser],
+  )
+
+  const getToken = useCallback(async () => {
+    try {
+      return await clerkGetToken()
+    } catch {
+      return null
+    }
+  }, [clerkGetToken])
+
+  const signOut = useCallback(async () => {
+    try {
+      localStorage.removeItem(ROLE_STORAGE_KEY)
+    } catch {
+      // ignore
+    }
+    setRoleOverride(null)
+    await clerk.signOut()
+  }, [clerk])
+
+  const value = useMemo<AuthContextValue>(() => {
+    const profile: UserProfile | null =
+      isSignedIn && clerkUser && effectiveRole
+        ? {
+            id: clerkUser.id,
+            name:
+              clerkUser.fullName ||
+              clerkUser.firstName ||
+              DEMO_USERS[effectiveRole].name,
+            email:
+              clerkUser.primaryEmailAddress?.emailAddress ||
+              DEMO_USERS[effectiveRole].email,
+            role: effectiveRole,
+          }
+        : null
+
+    return {
+      isLoaded,
+      isSignedIn: Boolean(isSignedIn),
+      isClerkEnabled: true,
+      user: profile,
+      hasCompletedOnboarding: Boolean(isSignedIn && effectiveRole),
+      getToken,
+      selectRole,
+      signInDemo: () => {},
+      signOut,
+    }
+  }, [clerkUser, effectiveRole, getToken, isLoaded, isSignedIn, selectRole, signOut])
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+interface DemoStored {
+  signedIn: boolean
+  role: UserRole | null
+}
+
+function readDemoState(): DemoStored {
+  try {
+    const raw = localStorage.getItem(DEMO_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<DemoStored>
+      const role =
+        parsed.role === 'solicitante' ||
+        parsed.role === 'vecino' ||
+        parsed.role === 'proveedor'
+          ? parsed.role
+          : null
+      return { signedIn: Boolean(parsed.signedIn), role }
+    }
+  } catch {
+    // ignore
+  }
+  return { signedIn: false, role: null }
+}
+
+function DemoAuthBridge({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<DemoStored>(() => readDemoState())
+
+  const persist = useCallback((next: DemoStored) => {
+    setState(next)
+    try {
+      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  const selectRole = useCallback(
+    async (role: UserRole) => {
+      persist({ signedIn: true, role })
+    },
+    [persist],
+  )
+
+  const signInDemo = useCallback(
+    (role?: UserRole) => {
+      persist({ signedIn: true, role: role ?? state.role })
+    },
+    [persist, state.role],
+  )
+
+  const signOut = useCallback(async () => {
+    persist({ signedIn: false, role: null })
+  }, [persist])
+
+  const getToken = useCallback(async () => {
+    return state.role ? `demo-token:${state.role}` : null
+  }, [state.role])
+
+  const value = useMemo<AuthContextValue>(() => {
+    const user = state.signedIn && state.role ? DEMO_USERS[state.role] : null
+    return {
+      isLoaded: true,
+      isSignedIn: state.signedIn,
+      isClerkEnabled: false,
+      user,
+      hasCompletedOnboarding: Boolean(state.signedIn && state.role),
+      getToken,
+      selectRole,
+      signInDemo,
+      signOut,
+    }
+  }, [getToken, selectRole, signInDemo, signOut, state])
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function AppAuthProvider({ children }: { children: ReactNode }) {
+  if (IS_CLERK_ENABLED) {
+    return (
+      <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY} afterSignOutUrl="/login">
+        <ClerkAuthBridge>{children}</ClerkAuthBridge>
+      </ClerkProvider>
+    )
+  }
+  return <DemoAuthBridge>{children}</DemoAuthBridge>
+}
