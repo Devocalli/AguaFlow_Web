@@ -60,6 +60,11 @@ export interface Offer {
     name: string
     owner_name: string
     wallet_address: string
+    driver?: string | null
+    plate?: string | null
+    rating?: number | null
+    rating_count?: number | null
+    tier?: Tier | null
   }
   total_mxn: number
   water_mxn: number
@@ -92,6 +97,14 @@ export interface Order {
   negotiation_log: LogEntry[]
   funding: FundingSummary
   created_at: string
+  /** Pedido directo (Pedir pipa): destino, cita y calificación. */
+  lat?: number | null
+  lng?: number | null
+  address?: string | null
+  scheduled_at?: string | null
+  mode?: string | null
+  my_rating?: number | null
+  can_rate?: boolean
 }
 
 export interface Settlement {
@@ -117,4 +130,117 @@ export interface ProviderOrderItem {
   provider_accepted: boolean
   funding: FundingSummary
   members_count: number
+  lat?: number | null
+  lng?: number | null
+  address?: string | null
+  scheduled_at?: string | null
+}
+
+// ------------------------------------------------------------ pipas en el mapa
+
+export type Tier = 'oro' | 'plata' | 'bronce' | 'observacion' | 'nuevo'
+export type LatLngTuple = [number, number]
+export type TruckStatus = 'disponible' | 'en_servicio' | 'fuera_de_horario'
+
+export interface FleetTruck {
+  id: number
+  name: string
+  driver: string
+  plate: string
+  capacity_l: number
+  rating: number
+  rating_count: number
+  tier: Tier
+  price_per_1000: number
+  price_per_km: number
+  fixed_fee: number
+  years_active?: number
+  work_days: string
+  work_hours: string
+  status: TruckStatus
+  route: LatLngTuple[]
+  period_s: number
+  phase: number
+  lat: number
+  lng: number
+}
+
+export interface FleetResponse {
+  server_time: number
+  trucks: FleetTruck[]
+}
+
+export interface Quote {
+  provider_id: number
+  name: string
+  driver: string
+  plate: string
+  rating: number
+  rating_count: number
+  tier: Tier
+  lat: number
+  lng: number
+  distance_km: number
+  eta_min: number
+  breakdown: { water: number; distance: number; fixed_fee: number }
+  total: number
+}
+
+export interface QuotesResponse {
+  server_time: number
+  liters: number
+  origin: { lat: number; lng: number }
+  quotes: Quote[]
+}
+
+export type TrackingPhase = 'esperando_fondeo' | 'programada' | 'en_camino' | 'llego' | 'entregada'
+
+export interface Tracking {
+  order_id: number | string
+  status: string
+  phase: TrackingPhase
+  provider: {
+    id: number
+    name: string
+    driver: string
+    plate: string
+    rating: number
+    tier: Tier
+  } | null
+  destination: { lat: number; lng: number; address?: string | null }
+  truck: { lat: number; lng: number } | null
+  route: LatLngTuple[]
+  dispatched_at: string | null
+  trip_s: number
+  progress: number
+  eta_min: number | null
+  scheduled_at: string | null
+  server_time: number
+}
+
+export interface InterviewMessage {
+  role: 'agent' | 'provider'
+  text: string
+}
+
+export interface InterviewPricing {
+  price_per_1000: number
+  price_per_km: number
+  fixed_fee: number
+  min_total: number
+  explanation: string
+}
+
+export interface InterviewState {
+  status: 'in_progress' | 'done'
+  next_key?: string | null
+  question?: string | null
+  answers?: Record<string, unknown>
+  messages: InterviewMessage[]
+  pricing?: InterviewPricing | null
+}
+
+export interface MeResponse {
+  provider?: { id: number; interview_done: boolean } | null
+  [key: string]: unknown
 }

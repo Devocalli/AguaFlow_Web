@@ -43,3 +43,9 @@ BEGIN
     (v_order, v_beto, 2,  990, 'El agente pidió 10% menos; el proveedor aceptó 990'),
     (v_order, v_beto, 3,  950, 'El agente pidió 10% menos; el proveedor llegó a su mínimo (950)');
 END $$;
+
+-- Ubicación de la demo (Lupita y Ariana en Iztapalapa): el destino de la orden DEMO01,
+-- para que /api/orders/<id>/tracking tenga a dónde mandar la pipa. Idempotente.
+UPDATE orders
+   SET lat = 19.3562, lng = -99.0881, address = 'Calle Cedro 12, Iztapalapa', mode = COALESCE(mode, 'negotiated')
+ WHERE invite_code = 'DEMO01' AND lat IS NULL;

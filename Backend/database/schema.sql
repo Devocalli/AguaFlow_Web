@@ -115,3 +115,47 @@ CREATE TABLE IF NOT EXISTS negotiation_log (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_neglog_order ON negotiation_log (order_id);
+
+-- ---------------------------------------------------------------------
+-- Pipas en el mapa (contrato: API_PIPAS.md). Todo idempotente: se puede
+-- re-aplicar sobre una base con datos.
+-- providers: datos del piparo, ruta simulada (route = lista cerrada de
+-- [lat,lng]; posición = f((t/period_s)+phase)), calificación y entrevista.
+-- ---------------------------------------------------------------------
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS driver_name     TEXT;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS plate           TEXT;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS price_per_km    NUMERIC(12,2);
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS years_active    INTEGER;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS work_days       TEXT;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS work_hours      TEXT;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS base_lat        DOUBLE PRECISION;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS base_lng        DOUBLE PRECISION;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS route           JSONB;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS period_s        INTEGER;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS phase           DOUBLE PRECISION;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS rating_avg      NUMERIC(3,2);
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS rating_count    INTEGER DEFAULT 0;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS interview_done  BOOLEAN DEFAULT false;
+ALTER TABLE providers ADD COLUMN IF NOT EXISTS interview       JSONB;
+
+-- orders: pedido directo con cita y destino. mode: negotiated | direct.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat             DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lng             DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS address         TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS scheduled_at    TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS dispatched_at   TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS dispatched_from JSONB;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS mode            TEXT DEFAULT 'negotiated';
+
+-- ratings: una calificación por hogar y pedido (1 a 5 estrellas).
+CREATE TABLE IF NOT EXISTS ratings (
+    id            SERIAL PRIMARY KEY,
+    order_id      INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    household_id  INTEGER NOT NULL REFERENCES households(id),
+    provider_id   INTEGER NOT NULL REFERENCES providers(id),
+    stars         INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+    comment       TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (order_id, household_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ratings_provider ON ratings (provider_id);

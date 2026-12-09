@@ -9,6 +9,8 @@ Rutas por archivo:
     routes/orders.py       crear, corregir, unirse, negociar y ver órdenes
     routes/payments.py     aceptar versión, pagar (simulado/Tangem), cancelar, proveedor
     routes/delivery.py     entregas, confirmación/reclamo y liquidación
+    routes/fleet.py        flota, cotizaciones, pedido directo, rastreo y calificación
+    routes/interview.py    entrevista del agente al piparo
 """
 
 import os
@@ -153,21 +155,17 @@ def create_app():
                         ),
                     ).fetchone()
                 else:
-                    required = ("zone", "capacity_l", "price_per_1000", "min_total")
-                    missing = [k for k in required if p.get(k) in (None, "")]
-                    if missing:
-                        raise ApiError(
-                            400, "provider_data_missing",
-                            "Para ser proveedor envía provider: {zone, capacity_l, price_per_1000, min_total}",
-                            {"missing": missing},
-                        )
+                    # Precio, zona y capacidad son provisionales: los fija el agente en la
+                    # entrevista (GET/POST /api/provider/interview, interview_done=false).
                     provider = conn.execute(
                         """INSERT INTO providers (name, zone, capacity_l, price_per_1000, fixed_fee,
                                                   min_total, wallet_address, clerk_user_id)
                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
                         (
-                            p.get("name") or name or "Mi pipa", p["zone"], int(p["capacity_l"]),
-                            p["price_per_1000"], p.get("fixed_fee") or 0, p["min_total"],
+                            p.get("name") or name or "Mi pipa", p.get("zone") or "Iztapalapa",
+                            int(p.get("capacity_l") or 10000),
+                            p.get("price_per_1000") or 200, p.get("fixed_fee") or 0,
+                            p.get("min_total") or 600,
                             p.get("wallet_address") or wallet, g.user_id,
                         ),
                     ).fetchone()
@@ -190,17 +188,23 @@ def create_app():
 
     # ------------------------------------------------------------ blueprints
     from routes.delivery import bp as delivery_bp
+    from routes.fleet import bp as fleet_bp
+    from routes.interview import bp as interview_bp
     from routes.orders import bp as orders_bp
     from routes.payments import bp as payments_bp
 
     app.register_blueprint(orders_bp)
     app.register_blueprint(payments_bp)
     app.register_blueprint(delivery_bp)
+    app.register_blueprint(fleet_bp)
+    app.register_blueprint(interview_bp)
 
     return app
 
 
 def _provider_json(p):
+    from fleet import tier_for
+
     return {
         "id": p["id"],
         "name": p["name"],
@@ -210,6 +214,12 @@ def _provider_json(p):
         "fixed_fee": num(p["fixed_fee"]),
         "min_total": num(p["min_total"]),
         "wallet_address": p["wallet_address"],
+        "interview_done": bool(p.get("interview_done")),
+        "driver": p.get("driver_name"),
+        "plate": p.get("plate"),
+        "rating": num(p.get("rating_avg")) or 0,
+        "rating_count": p.get("rating_count") or 0,
+        "tier": tier_for(p.get("rating_avg"), p.get("rating_count")),
     }
 
 

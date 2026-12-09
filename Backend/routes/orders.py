@@ -70,6 +70,11 @@ def _reset_to_draft(conn, order: dict) -> None:
     """Cualquier cambio sobre una oferta vigente la invalida y exige reaceptar."""
     if order["status"] not in ("offered", "no_offer"):
         return
+    if order["status"] == "offered" and order.get("mode") == "direct":
+        # Pedido directo: se conserva la pipa elegida y se recotiza con los nuevos litros.
+        from routes.fleet import requote_direct
+        requote_direct(conn, order)
+        return
     bump = 1 if order["status"] == "offered" else 0
     conn.execute(
         """UPDATE orders SET status = 'draft', provider_id = NULL, total_price = NULL,

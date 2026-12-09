@@ -18,6 +18,7 @@ import type {
   OrderStatus,
   ProviderOrderItem,
   Settlement,
+  Tier,
   UserProfile,
   UserRole,
 } from './types'
@@ -55,7 +56,16 @@ interface BOrder {
   max_budget: number | null
   organizer_id: number
   offer: {
-    provider: { id: number; name: string; wallet_address: string | null }
+    provider: {
+      id: number
+      name: string
+      wallet_address: string | null
+      driver?: string | null
+      plate?: string | null
+      rating?: number | null
+      rating_count?: number | null
+      tier?: Tier | null
+    }
     total: number | null
     provider_accepted_version: number | null
     fixed_fee?: number | null
@@ -64,6 +74,13 @@ interface BOrder {
   funding: { confirmed: number; total: number | null }
   negotiation_log: { round: number; provider: string; provider_id: number; offer: number; message: string | null }[]
   created_at: string | null
+  lat?: number | null
+  lng?: number | null
+  address?: string | null
+  scheduled_at?: string | null
+  mode?: string | null
+  my_rating?: number | null
+  can_rate?: boolean
 }
 
 interface BSettlementRow {
@@ -221,6 +238,11 @@ function mapOffer(o: BOrder): Offer | null {
       name: o.offer.provider.name,
       owner_name: o.offer.provider.name,
       wallet_address: o.offer.provider.wallet_address ?? '',
+      driver: o.offer.provider.driver ?? null,
+      plate: o.offer.provider.plate ?? null,
+      rating: o.offer.provider.rating ?? null,
+      rating_count: o.offer.provider.rating_count ?? null,
+      tier: o.offer.provider.tier ?? null,
     },
     total_mxn: total,
     water_mxn: Math.round((total - fee) * 100) / 100,
@@ -280,6 +302,13 @@ export function mapOrder(o: BOrder, me: UserProfile | null): Order {
     negotiation_log: mapLog(o),
     funding: mapFunding(o),
     created_at: o.created_at ?? new Date().toISOString(),
+    lat: o.lat ?? null,
+    lng: o.lng ?? null,
+    address: o.address ?? null,
+    scheduled_at: o.scheduled_at ?? null,
+    mode: o.mode ?? null,
+    my_rating: o.my_rating ?? null,
+    can_rate: Boolean(o.can_rate),
   }
 }
 
@@ -297,6 +326,10 @@ function mapProviderItem(o: BOrder): ProviderOrderItem {
     provider_accepted: o.offer?.provider_accepted_version === o.version,
     funding: mapFunding(o),
     members_count: o.members.length,
+    lat: o.lat ?? null,
+    lng: o.lng ?? null,
+    address: o.address ?? null,
+    scheduled_at: o.scheduled_at ?? null,
   }
 }
 
@@ -332,6 +365,26 @@ export async function backendApi<T>(
   if (method === 'POST' && path === '/api/orders') {
     const r = await raw<{ order: BOrder }>(ctx, 'POST', '/api/orders', clean({ text: body.text, liters: body.liters }))
     return asOrder(r.order)
+  }
+
+  // Pedido directo a una pipa del mapa (contrato API_PIPAS.md).
+  if (method === 'POST' && path === '/api/orders/direct') {
+    return asOrder(
+      await raw<BOrder>(
+        ctx,
+        'POST',
+        path,
+        clean({
+          provider_id: Number(body.provider_id),
+          liters: Number(body.liters),
+          lat: body.lat,
+          lng: body.lng,
+          address: body.address,
+          scheduled_at: body.scheduled_at,
+          max_budget: body.max_budget !== undefined ? Number(body.max_budget) : undefined,
+        }),
+      ),
+    )
   }
 
   if (method === 'GET' && path === '/api/orders/mine') {

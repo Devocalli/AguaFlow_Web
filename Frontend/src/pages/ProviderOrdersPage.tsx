@@ -1,16 +1,51 @@
 import { ArrowRight, CheckCircle2, MapPin, Truck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, useApi } from '../api'
+import { FleetMarkers } from '../components/map/FleetMarkers'
+import { MapBase } from '../components/map/MapBase'
 import { StatusBadge } from '../components/StatusBadge'
-import type { ProviderOrderItem } from '../types'
+import { IZTAPALAPA } from '../fleet/sim'
+import { useFleet } from '../fleet/useFleet'
+import type { MeResponse, ProviderOrderItem } from '../types'
+
+const INTERVIEW_REDIRECT_KEY = 'aguaflow_interview_redirected'
 
 export function ProviderOrdersPage() {
   const { request } = useApi()
+  const navigate = useNavigate()
+  const { trucks } = useFleet()
+  const [me, setMe] = useState<MeResponse | null>(null)
   const [orders, setOrders] = useState<ProviderOrderItem[]>([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+
+  // Si el piparo aún no hizo la entrevista del agente, se le manda ahí (una vez por sesión).
+  useEffect(() => {
+    let cancelled = false
+    async function loadMe() {
+      try {
+        const data = await request<MeResponse>('/api/me')
+        if (cancelled) return
+        setMe(data)
+        if (data.provider && data.provider.interview_done === false) {
+          if (!sessionStorage.getItem(INTERVIEW_REDIRECT_KEY)) {
+            sessionStorage.setItem(INTERVIEW_REDIRECT_KEY, '1')
+            navigate('/proveedor/entrevista', { replace: true })
+          }
+        }
+      } catch {
+        // sin /api/me no hay redirección
+      }
+    }
+    void loadMe()
+    return () => {
+      cancelled = true
+    }
+  }, [request, navigate])
+
+  const myTruck = me?.provider ? trucks.filter((t) => t.id === me.provider!.id) : []
 
   const loadOrders = useCallback(async () => {
     try {
@@ -82,6 +117,27 @@ export function ProviderOrdersPage() {
           salir a entregar.
         </p>
       </div>
+
+      {me?.provider && me.provider.interview_done === false && (
+        <Link
+          to="/proveedor/entrevista"
+          className="block rounded-xl border border-ambar-500/50 bg-ambar-50 px-4 py-3 text-xs font-bold text-ink hover:bg-ambar-50/70"
+        >
+          Completa la entrevista con el agente para fijar tu tarifa y aparecer en el mapa.
+        </Link>
+      )}
+
+      {myTruck.length > 0 && (
+        <div className="h-40 overflow-hidden rounded-2xl border border-line shadow-2xs">
+          <MapBase
+            center={[myTruck[0].lat || IZTAPALAPA[0], myTruck[0].lng || IZTAPALAPA[1]]}
+            zoom={13}
+            label="Tu pipa en el mapa"
+          >
+            <FleetMarkers trucks={myTruck} selectedId={myTruck[0].id} />
+          </MapBase>
+        </div>
+      )}
 
       {message && (
         <div className="rounded-xl border border-turquesa-400/40 bg-turquesa-100 px-4 py-3 text-xs font-bold text-ink">

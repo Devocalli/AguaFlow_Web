@@ -2,13 +2,15 @@ import { UserButton } from '@clerk/react'
 import {
   Droplets,
   LogOut,
+  MapPin,
+  MessageSquare,
   PlusCircle,
   RotateCcw,
   Truck,
   Users,
 } from 'lucide-react'
 import { Logo } from './Logo'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { resetMockDb, USE_MOCKS } from '../api'
 import { getHomePathForRole, useAppAuth } from '../context/authState'
 import type { UserRole } from '../types'
@@ -22,7 +24,8 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/pedido/nuevo', label: 'Nuevo pedido', icon: PlusCircle, roles: ['solicitante'] },
+  { to: '/pedir', label: 'Pedir pipa', icon: MapPin, roles: ['solicitante', 'vecino'] },
+  { to: '/pedido/nuevo', label: 'Pedido con el agente', icon: PlusCircle, roles: ['solicitante'] },
   {
     to: USE_MOCKS ? '/pedido/ord-demo-1' : '/mis-pedidos',
     label: USE_MOCKS ? 'Pedido activo' : 'Mis pedidos',
@@ -40,11 +43,15 @@ const NAV_ITEMS: NavItem[] = [
       ]
     : []),
   { to: '/proveedor', label: 'Pedidos proveedor', icon: Truck, roles: ['proveedor'] },
+  { to: '/proveedor/entrevista', label: 'Mi tarifa', icon: MessageSquare, roles: ['proveedor'] },
 ]
 
 export function Layout() {
   const { user, isClerkEnabled, selectRole, signOut } = useAppAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // Pantallas de mapa: ocupan toda la ventana, sin scroll ni márgenes.
+  const fullBleed = pathname.startsWith('/pedir')
 
   if (!user) return null
 
@@ -66,7 +73,13 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-surface pb-16 md:pb-8 lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden lg:pb-0">
+    <div
+      className={
+        fullBleed
+          ? 'flex h-dvh min-h-0 flex-col overflow-hidden bg-surface'
+          : 'min-h-screen bg-surface pb-16 md:pb-8 lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden lg:pb-0'
+      }
+    >
       <header className="sticky top-0 z-30 border-b border-line bg-surface-raised/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -173,7 +186,13 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pt-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-4">
+      <main
+        className={
+          fullBleed
+            ? 'min-h-0 w-full flex-1'
+            : 'mx-auto w-full max-w-6xl px-4 pt-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-4'
+        }
+      >
         <Outlet />
       </main>
     </div>

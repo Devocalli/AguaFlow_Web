@@ -97,13 +97,21 @@ def serialize_order(conn, order_id: int, household_id: int | None = None) -> dic
     if not o:
         raise ApiError(404, "order_not_found", "No existe la orden")
 
+    from fleet import tier_for  # import perezoso: fleet importa este módulo
+
     offer = None
     if o["provider_id"] is not None:
         p = conn.execute(
-            "SELECT id, name, wallet_address, fixed_fee FROM providers WHERE id = %s", (o["provider_id"],)
+            """SELECT id, name, wallet_address, fixed_fee, driver_name, plate, rating_avg, rating_count
+                 FROM providers WHERE id = %s""", (o["provider_id"],)
         ).fetchone()
         offer = {
-            "provider": {"id": p["id"], "name": p["name"], "wallet_address": p["wallet_address"]},
+            "provider": {
+                "id": p["id"], "name": p["name"], "wallet_address": p["wallet_address"],
+                "driver": p["driver_name"], "plate": p["plate"],
+                "rating": num(p["rating_avg"]) or 0, "rating_count": p["rating_count"] or 0,
+                "tier": tier_for(p["rating_avg"], p["rating_count"]),
+            },
             "total": num(o["total_price"]),
             # Cargo fijo de traslado de la pipa (incluido en total): no se oculta.
             "fixed_fee": num(p["fixed_fee"]),
@@ -142,6 +150,19 @@ def serialize_order(conn, order_id: int, household_id: int | None = None) -> dic
             }
         )
 
+    my_rating = None
+    if household_id is not None:
+        r = conn.execute(
+            "SELECT stars FROM ratings WHERE order_id = %s AND household_id = %s",
+            (order_id, household_id),
+        ).fetchone()
+        my_rating = r["stars"] if r else None
+    is_member = household_id is not None and any(m["is_me"] for m in members)
+    can_rate = bool(
+        is_member and my_rating is None and o["provider_id"] is not None
+        and o["status"] in ("delivered", "settled")
+    )
+
     log = conn.execute(
         """SELECT l.round, l.offer, l.message, p.name AS provider, p.id AS provider_id
              FROM negotiation_log l JOIN providers p ON p.id = l.provider_id
@@ -174,4 +195,11 @@ def serialize_order(conn, order_id: int, household_id: int | None = None) -> dic
             for r in log
         ],
         "created_at": o["created_at"].isoformat() if o["created_at"] else None,
+        "lat": o["lat"],
+        "lng": o["lng"],
+        "address": o["address"],
+        "scheduled_at": o["scheduled_at"].isoformat() if o["scheduled_at"] else None,
+        "mode": o["mode"] or "negotiated",
+        "my_rating": my_rating,
+        "can_rate": can_rate,
     }

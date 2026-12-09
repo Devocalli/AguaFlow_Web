@@ -224,6 +224,8 @@ def _do_pay(order_id: int, key: str, tx_hash: str | None):
             ).fetchone()
             if not pending:
                 conn.execute("UPDATE orders SET status = 'funded' WHERE id = %s", (order_id,))
+                from routes.fleet import maybe_dispatch
+                maybe_dispatch(conn, order_id)
             touch(conn, order_id)
             code = 200
         else:

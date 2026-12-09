@@ -14,6 +14,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ApiError, useApi } from '../api'
 import { OfertaCard } from '../components/OfertaCard'
+import { RatingCard } from '../components/RatingCard'
+import { TrackingCard } from '../components/TrackingCard'
 import { StatusBadge } from '../components/StatusBadge'
 import { TablaReparto } from '../components/TablaReparto'
 import { TangemPayButton } from '../components/TangemPayButton'
@@ -256,7 +258,7 @@ export function OrderDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="titulo-xl text-ink">{order.zone}</h1>
+            <h1 className="titulo-xl text-ink">{order.zone || order.address}</h1>
             <StatusBadge
               tone={
                 order.status === 'funded' || order.status === 'completed'
@@ -277,6 +279,7 @@ export function OrderDetailPage() {
         </div>
 
         {isOrganizer &&
+          order.mode !== 'direct' &&
           ['draft', 'confirmed', 'no_offer', 'offer_ready'].includes(order.status) && (
           <button
             type="button"
@@ -372,6 +375,20 @@ export function OrderDetailPage() {
 
       </div>
       <div className="space-y-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+      {/* Seguimiento tipo DiDi (programada / en camino / llegó) */}
+      {order.mode === 'direct' && <TrackingCard orderId={order.id} />}
+
+      {/* Calificación al terminar */}
+      {order.offer && (order.can_rate || order.my_rating) && (
+        <RatingCard
+          orderId={order.id}
+          providerName={order.offer.provider.name}
+          myRating={order.my_rating}
+          canRate={Boolean(order.can_rate)}
+          onRated={refresh}
+        />
+      )}
+
       {/* OfertaCard + Aceptar mi parte + Pagar mi parte + Barra de fondeo */}
       {order.offer && (
         <section className="space-y-4">

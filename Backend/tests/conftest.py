@@ -33,7 +33,7 @@ def _db_url():
 def _reset(url):
     with psycopg.connect(url, autocommit=True) as conn:
         conn.execute(
-            "DROP TABLE IF EXISTS negotiation_log, order_members, orders, providers, households CASCADE"
+            "DROP TABLE IF EXISTS ratings, negotiation_log, order_members, orders, providers, households CASCADE"
         )
         for name in ("schema.sql", "seed.sql"):
             conn.execute((ROOT / "database" / name).read_text(encoding="utf-8"))
@@ -58,6 +58,7 @@ def client(db_url):
     _reset(db_url)
     import app as app_module
 
+    os.environ.pop("GEMINI_API_KEY", None)  # load_dotenv() de app.py puede traerla del .env
     flask_app = app_module.create_app()
     flask_app.testing = True
     return flask_app.test_client()

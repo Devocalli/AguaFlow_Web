@@ -1,12 +1,19 @@
 import { useCallback } from 'react'
 import { BackendError, backendApi } from './backend'
 import { useAppAuth } from './context/authState'
+import { mockFleet, mockQuotes } from './fleet/mockFleet'
+import { serverNowS } from './fleet/sim'
 import type {
+  InterviewPricing,
+  InterviewState,
+  LatLngTuple,
   LogEntry,
   Member,
   Order,
   ProviderOrderItem,
   Settlement,
+  Tracking,
+  TrackingPhase,
   UserProfile,
 } from './types'
 
@@ -206,6 +213,122 @@ function findCurrentMember(order: Order, user: UserProfile | null): Member | und
     order.members.find((m) => m.user_id === user.id) ??
     order.members.find((m) => m.role === user.role)
   )
+}
+
+// ---------- Mocks: rastreo y entrevista ----------
+
+const MOCK_TRIP_S = 180
+
+function mockTracking(order: Order): Tracking {
+  const dest: LatLngTuple = [order.lat ?? 19.3574, order.lng ?? -99.0927]
+  const start: LatLngTuple = [dest[0] - 0.012, dest[1] - 0.014]
+  const mid: LatLngTuple = [dest[0] - 0.012, dest[1]]
+  const key = `aguaflow_mock_dispatch_${order.id}`
+  const dispatchedStatuses = ['funded', 'delivering', 'completed', 'disputed']
+  let dispatchedAt: number | null = null
+  if (dispatchedStatuses.includes(order.status)) {
+    const saved = Number(localStorage.getItem(key))
+    dispatchedAt = saved > 0 ? saved : serverNowS()
+    if (!(saved > 0)) localStorage.setItem(key, String(dispatchedAt))
+  }
+  let progress = 0
+  let phase: TrackingPhase = 'esperando_fondeo'
+  if (dispatchedAt !== null) {
+    progress = Math.min(1, (serverNowS() - dispatchedAt) / MOCK_TRIP_S)
+    phase = order.status === 'completed' ? 'entregada' : progress >= 1 ? 'llego' : 'en_camino'
+  }
+  const route: LatLngTuple[] = [start, mid, dest]
+  const o = order.offer
+  const pos = progress >= 1 ? dest : progress <= 0 ? start : progress < 0.5
+    ? [start[0], start[1] + (mid[1] - start[1]) * (progress / 0.5)]
+    : [mid[0] + (dest[0] - mid[0]) * ((progress - 0.5) / 0.5), mid[1]]
+  return {
+    order_id: order.id,
+    status: order.status,
+    phase,
+    provider: o
+      ? {
+          id: Number(o.provider.id) || 1,
+          name: o.provider.name,
+          driver: o.provider.driver ?? o.provider.owner_name,
+          plate: o.provider.plate ?? 'AGF-102',
+          rating: o.provider.rating ?? 4.8,
+          tier: o.provider.tier ?? 'oro',
+        }
+      : null,
+    destination: { lat: dest[0], lng: dest[1], address: order.address ?? order.zone },
+    truck: { lat: pos[0], lng: pos[1] },
+    route,
+    dispatched_at: dispatchedAt ? new Date(dispatchedAt * 1000).toISOString() : null,
+    trip_s: MOCK_TRIP_S,
+    progress,
+    eta_min: Math.max(0, Math.ceil(((1 - progress) * MOCK_TRIP_S) / 60)),
+    scheduled_at: order.scheduled_at ?? null,
+    server_time: serverNowS(),
+  }
+}
+
+const INTERVIEW_KEY = 'aguaflow_mock_interview_v1'
+const INTERVIEW_STEPS: { key: string; q: string }[] = [
+  { key: 'price_per_liter', q: '¿Cuánto cobras por litro (o por cada mil litros)?' },
+  { key: 'price_per_km', q: '¿Y cuánto cobras por kilómetro recorrido?' },
+  { key: 'years_active', q: '¿Cuánto tiempo llevas trabajando con pipas?' },
+  { key: 'work_days', q: '¿Qué días trabajas?' },
+  { key: 'work_hours', q: '¿En qué horario?' },
+  { key: 'capacity_l', q: '¿De cuántos litros es tu pipa y en qué zona trabajas?' },
+]
+
+function readInterview(): InterviewState {
+  try {
+    const raw = localStorage.getItem(INTERVIEW_KEY)
+    if (raw) return JSON.parse(raw) as InterviewState
+  } catch {
+    // estado nuevo
+  }
+  return {
+    status: 'in_progress',
+    next_key: INTERVIEW_STEPS[0].key,
+    question: INTERVIEW_STEPS[0].q,
+    answers: {},
+    messages: [],
+  }
+}
+
+function advanceInterview(state: InterviewState, message: string): InterviewState {
+  const clean = message.trim()
+  const messages = [...state.messages]
+  const answers = { ...(state.answers ?? {}) }
+  if (state.status === 'done') return state
+  if (!clean && messages.length === 0) {
+    messages.push({ role: 'agent', text: `Hola, soy el agente de AguaFlow. ${INTERVIEW_STEPS[0].q}` })
+  } else if (clean) {
+    messages.push({ role: 'provider', text: clean })
+    if (state.next_key) answers[state.next_key] = clean
+    const idx = INTERVIEW_STEPS.findIndex((x) => x.key === state.next_key)
+    const next = INTERVIEW_STEPS[idx + 1]
+    if (next) {
+      messages.push({ role: 'agent', text: next.q })
+      const out: InterviewState = { status: 'in_progress', next_key: next.key, question: next.q, answers, messages }
+      localStorage.setItem(INTERVIEW_KEY, JSON.stringify(out))
+      return out
+    }
+    const n = Number(String(answers.price_per_liter ?? '').replace(/[^\d.]/g, '')) || 0.2
+    const per1000 = Math.round((n < 5 ? n * 1000 : n) * 0.95)
+    const pricing: InterviewPricing = {
+      price_per_1000: per1000,
+      price_per_km: 11,
+      fixed_fee: 90,
+      min_total: 600,
+      explanation: `Pides lo equivalente a $${(per1000 / 0.95).toFixed(0)} por mil litros; la mediana de tu zona es $210. Te dejo en $${per1000} por mil, dentro del margen de ±15 % y acorde a tu nivel.`,
+    }
+    messages.push({ role: 'agent', text: 'Listo, con eso ya tengo tu tarifa. Revisa el resumen.' })
+    const done: InterviewState = { status: 'done', next_key: null, question: null, answers, messages, pricing }
+    localStorage.setItem(INTERVIEW_KEY, JSON.stringify(done))
+    return done
+  }
+  const out: InterviewState = { ...state, messages }
+  localStorage.setItem(INTERVIEW_KEY, JSON.stringify(out))
+  return out
 }
 
 async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
@@ -414,12 +537,148 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
     return updated as T
   }
 
+
+  // ---------- Pipas en el mapa (mocks simplificados) ----------
+
+  if (method === 'GET' && path === '/api/me') {
+    return { provider: { id: 1, interview_done: readInterview().status === 'done' } } as T
+  }
+
+  if (method === 'GET' && path === '/api/fleet') {
+    return mockFleet() as T
+  }
+
+  if (method === 'GET' && path.startsWith('/api/quotes')) {
+    const q = new URLSearchParams(path.split('?')[1] ?? '')
+    return mockQuotes(Number(q.get('lat')) || 19.3574, Number(q.get('lng')) || -99.0927, Number(q.get('liters')) || 2500) as T
+  }
+
+  if (method === 'POST' && path === '/api/orders/direct') {
+    const liters = Number(body.liters) || 2500
+    const lat = Number(body.lat) || 19.3574
+    const lng = Number(body.lng) || -99.0927
+    const quote = mockQuotes(lat, lng, liters).quotes.find((qq) => qq.provider_id === Number(body.provider_id))
+    if (!quote) throw new ApiError(404, 'Esa pipa ya no está disponible.')
+    const id = `ord-${Date.now().toString(36)}`
+    const organizerId = user?.id ?? 'user-lupita'
+    const organizerName = user?.name ?? 'Lupita Morales'
+    const scheduledAt = body.scheduled_at ? String(body.scheduled_at) : null
+    const address = String(body.address ?? '') || 'Iztapalapa, CDMX'
+    const created: Order = recalculateOrder({
+      id,
+      invite_code: `AGUA${Math.floor(1000 + Math.random() * 9000)}`,
+      organizer_id: organizerId,
+      organizer_name: organizerName,
+      raw_text: `Pedido directo a ${quote.name}`,
+      liters,
+      zone: address,
+      schedule: scheduledAt
+        ? new Date(scheduledAt).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+        : 'Lo antes posible',
+      max_budget: Number(body.max_budget) || quote.total,
+      status: 'offer_ready',
+      members: [
+        {
+          id: `mem-${Date.now().toString(36)}`,
+          user_id: organizerId,
+          name: organizerName,
+          role: 'solicitante',
+          address,
+          liters,
+          amount_mxn: 0,
+          accepted: false,
+          accepted_version: null,
+          payment_status: 'pending',
+          idempotency_key: null,
+          tx_hash: null,
+          driver_delivered_liters: null,
+          driver_photo_url: null,
+          driver_notes: null,
+          buyer_confirmed: null,
+          buyer_received_liters: null,
+          buyer_issue_note: null,
+        },
+      ],
+      offer: {
+        version: 1,
+        provider: {
+          id: String(quote.provider_id),
+          name: quote.name,
+          owner_name: quote.driver,
+          wallet_address: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+          driver: quote.driver,
+          plate: quote.plate,
+          rating: quote.rating,
+          rating_count: quote.rating_count,
+          tier: quote.tier,
+        },
+        total_mxn: quote.total,
+        water_mxn: quote.breakdown.water,
+        delivery_fee_mxn: Math.round((quote.breakdown.distance + quote.breakdown.fixed_fee) * 100) / 100,
+        liters_total: liters,
+        schedule: scheduledAt ?? 'Lo antes posible',
+        provider_accepted: true,
+        created_at: new Date().toISOString(),
+      },
+      negotiation_log: [
+        {
+          id: `log-direct-${Date.now()}`,
+          round: 1,
+          provider_name: quote.name,
+          price_mxn: quote.total,
+          status: 'accepted',
+          message: `Elegiste a ${quote.name}: total $${quote.total.toLocaleString('es-MX')}`,
+          timestamp: nowStamp(),
+        },
+      ],
+      funding: { confirmed: 0, requested: 0, total: 0 },
+      created_at: new Date().toISOString(),
+      lat,
+      lng,
+      address,
+      scheduled_at: scheduledAt,
+      mode: 'direct',
+      my_rating: null,
+      can_rate: false,
+    })
+    db[id] = created
+    writeMockDb(db)
+    return created as T
+  }
+
+  const trackMatch = path.match(/^\/api\/orders\/([^/]+)\/tracking$/)
+  if (method === 'GET' && trackMatch) {
+    const order = db[trackMatch[1]]
+    if (!order) throw new ApiError(404, 'Pedido no encontrado.')
+    return mockTracking(order) as T
+  }
+
+  const rateMatch = path.match(/^\/api\/orders\/([^/]+)\/rate$/)
+  if (method === 'POST' && rateMatch) {
+    const order = db[rateMatch[1]]
+    if (!order) throw new ApiError(404, 'Pedido no encontrado.')
+    if (order.my_rating) throw new ApiError(409, 'Ya calificaste este pedido.')
+    const updated: Order = { ...order, my_rating: Number(body.stars) || 5, can_rate: false }
+    db[order.id] = updated
+    writeMockDb(db)
+    return updated as T
+  }
+
+  if (path === '/api/provider/interview') {
+    const state = readInterview()
+    if (method === 'GET') return state as T
+    return advanceInterview(state, String(body.message ?? '')) as T
+  }
+
   // GET /api/orders/:id
   const getOrderMatch = path.match(/^\/api\/orders\/([^/]+)$/)
   if (method === 'GET' && getOrderMatch) {
     const id = getOrderMatch[1]
     const order = db[id]
     if (!order) throw new ApiError(404, 'Pedido no encontrado.')
+    if (order.mode === 'direct') {
+      return { ...order, can_rate: order.status === 'completed' && !order.my_rating } as T
+    }
     return order as T
   }
 

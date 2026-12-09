@@ -8,8 +8,10 @@ import { MyOrdersPage } from './pages/MyOrdersPage'
 import { LoginPage } from './pages/LoginPage'
 import { NewOrderPage } from './pages/NewOrderPage'
 import { OnboardingPage } from './pages/OnboardingPage'
+import { PedirPipaPage } from './pages/PedirPipaPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { ProviderDeliveryPage } from './pages/ProviderDeliveryPage'
+import { ProviderInterviewPage } from './pages/ProviderInterviewPage'
 import { ProviderOrdersPage } from './pages/ProviderOrdersPage'
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -56,11 +58,13 @@ export default function App() {
             }
           >
             <Route path="/" element={<RoleHomeRedirect />} />
+            <Route path="/pedir" element={<PedirPipaPage />} />
             <Route path="/pedido/nuevo" element={<NewOrderPage />} />
             <Route path="/mis-pedidos" element={<MyOrdersPage />} />
             <Route path="/pedido/:id" element={<OrderDetailPage />} />
             <Route path="/unirse/:code" element={<JoinOrderPage />} />
             <Route path="/proveedor" element={<ProviderOrdersPage />} />
+            <Route path="/proveedor/entrevista" element={<ProviderInterviewPage />} />
             <Route path="/proveedor/pedido/:id" element={<ProviderDeliveryPage />} />
           </Route>
 

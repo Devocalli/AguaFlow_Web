@@ -17,6 +17,9 @@ erDiagram
     providers |o--o{ orders : "asignada a"
     orders ||--o{ negotiation_log : "registra"
     providers ||--o{ negotiation_log : "oferta"
+    orders ||--o{ ratings : "se califica"
+    households ||--o{ ratings : "califica"
+    providers ||--o{ ratings : "recibe"
 
     households {
         serial id PK
@@ -40,6 +43,21 @@ erDiagram
         text clerk_user_id UK "dueño de la pipa"
         boolean active
         timestamptz created_at
+        text driver_name
+        text plate
+        numeric price_per_km
+        int years_active
+        text work_days "Lun-Sab"
+        text work_hours "07:00-19:00"
+        float base_lat
+        float base_lng
+        jsonb route "lista cerrada de [lat,lng]"
+        int period_s "segundos por vuelta"
+        float phase "0 a 1"
+        numeric rating_avg
+        int rating_count
+        boolean interview_done
+        jsonb interview "estado de la entrevista del agente"
     }
 
     orders {
@@ -58,6 +76,23 @@ erDiagram
         text invite_code UK
         timestamptz created_at
         timestamptz updated_at
+        float lat "destino"
+        float lng
+        text address
+        timestamptz scheduled_at "cita"
+        timestamptz dispatched_at "salida de la pipa"
+        jsonb dispatched_from "posicion al salir"
+        text mode "negotiated | direct"
+    }
+
+    ratings {
+        serial id PK
+        int order_id FK
+        int household_id FK
+        int provider_id FK
+        int stars "1 a 5"
+        text comment
+        timestamptz created_at
     }
 
     order_members {
@@ -174,6 +209,8 @@ orders     1 ── N order_members    (ON DELETE CASCADE)
 providers  1 ── N orders           (provider_id: pipa elegida por la negociación)
 orders     1 ── N negotiation_log  (rondas de la negociación, ON DELETE CASCADE)
 providers  1 ── N negotiation_log
+orders     1 ── N ratings          (una por hogar y pedido; ON DELETE CASCADE)
+providers  1 ── N ratings          (alimenta rating_avg / rating_count / nivel)
 
 Máquina de estados de orders.status
 -----------------------------------
@@ -210,6 +247,21 @@ Table providers {
   clerk_user_id text [unique]
   active boolean
   created_at timestamptz
+  driver_name text
+  plate text
+  price_per_km numeric
+  years_active int
+  work_days text
+  work_hours text
+  base_lat float
+  base_lng float
+  route jsonb
+  period_s int
+  phase float
+  rating_avg numeric
+  rating_count int
+  interview_done boolean
+  interview jsonb
 }
 
 Table orders {
@@ -228,6 +280,13 @@ Table orders {
   invite_code text [unique]
   created_at timestamptz
   updated_at timestamptz
+  lat float
+  lng float
+  address text
+  scheduled_at timestamptz
+  dispatched_at timestamptz
+  dispatched_from jsonb
+  mode text
 }
 
 Table order_members {
@@ -248,6 +307,17 @@ Table order_members {
   delivery_status text
   confirmed_liters int
   note text
+  indexes { (order_id, household_id) [unique] }
+}
+
+Table ratings {
+  id serial [pk]
+  order_id int [ref: > orders.id]
+  household_id int [ref: > households.id]
+  provider_id int [ref: > providers.id]
+  stars int [note: '1 a 5']
+  comment text
+  created_at timestamptz
   indexes { (order_id, household_id) [unique] }
 }
 

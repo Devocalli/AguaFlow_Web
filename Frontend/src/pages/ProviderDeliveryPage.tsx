@@ -1,8 +1,10 @@
-import { ArrowLeft, Camera, CheckCircle2, Lock, Truck } from 'lucide-react'
+import { ArrowLeft, Camera, CheckCircle2, ExternalLink, Lock, Navigation, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useApi } from '../api'
+import { TrackingMap } from '../components/map/TrackingMap'
 import { StatusBadge } from '../components/StatusBadge'
+import { useTracking } from '../fleet/useTracking'
 import { useOrder } from '../hooks/useOrder'
 import type { Order } from '../types'
 
@@ -37,6 +39,7 @@ export function ProviderDeliveryPage() {
   const { id } = useParams<{ id: string }>()
   const { request } = useApi()
   const { order, setOrder, loading, error } = useOrder(id)
+  const { tracking, truck } = useTracking(id)
 
   const [drafts, setDrafts] = useState<
     Record<string, { liters: number; photoDataUrl: string | null; notes: string }>
@@ -111,6 +114,17 @@ export function ProviderDeliveryPage() {
     }
   }
 
+  const destLat = tracking?.destination.lat ?? order.lat ?? null
+  const destLng = tracking?.destination.lng ?? order.lng ?? null
+  const hasDest = destLat !== null && destLng !== null
+  const PHASE_LABEL: Record<string, string> = {
+    esperando_fondeo: 'Esperando fondeo',
+    programada: 'Programada',
+    en_camino: 'En camino',
+    llego: 'Llegaste al destino',
+    entregada: 'Entregada',
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -135,6 +149,39 @@ export function ProviderDeliveryPage() {
           {isFunded ? 'Fondeado · Listo para entregar' : 'Fondeo incompleto'}
         </StatusBadge>
       </div>
+
+      {hasDest && (
+        <section className="overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xs" aria-label="Navegación a la entrega">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <Navigation className="h-4 w-4 text-turquesa-700" aria-hidden />
+              <h2 className="titulo-md text-ink">Ruta a la entrega</h2>
+              {tracking && <StatusBadge tone="sky">{PHASE_LABEL[tracking.phase] ?? tracking.phase}</StatusBadge>}
+            </div>
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${destLat},${destLng}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-turquesa-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-turquesa-700 active:bg-turquesa-800"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden />
+              Abrir en Google Maps
+            </a>
+          </div>
+          <TrackingMap
+            className="h-56 w-full lg:h-64"
+            route={tracking?.route ?? []}
+            destination={[destLat, destLng]}
+            truck={truck}
+            tier={tracking?.provider?.tier}
+            truckLabel="Tu pipa"
+          />
+          <p className="px-4 py-2 nota text-ink-subtle">
+            Destino: {tracking?.destination.address || order.address || order.zone}
+            {tracking?.phase === 'en_camino' && tracking.eta_min !== null && ` · Llegada estimada en ~${tracking.eta_min} min`}
+          </p>
+        </section>
+      )}
 
       <div className="flex items-center gap-2 rounded-xl border border-turquesa-400/40 bg-turquesa-100 px-3.5 py-2.5 text-xs text-ink">
         <Lock className="h-4 w-4 shrink-0 text-turquesa-700" />
