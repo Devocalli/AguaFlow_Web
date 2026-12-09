@@ -105,13 +105,15 @@ function ClerkAuthBridge({ children }: { children: ReactNode }) {
       isSignedIn && clerkUser && effectiveRole
         ? {
             id: clerkUser.id,
+            // Nunca el nombre de una persona demo: si la cuenta no tiene nombre,
+            // se usa el usuario o la parte local del correo.
             name:
               clerkUser.fullName ||
               clerkUser.firstName ||
-              DEMO_USERS[effectiveRole].name,
-            email:
-              clerkUser.primaryEmailAddress?.emailAddress ||
-              DEMO_USERS[effectiveRole].email,
+              clerkUser.username ||
+              clerkUser.primaryEmailAddress?.emailAddress?.split('@')[0] ||
+              'Mi cuenta',
+            email: clerkUser.primaryEmailAddress?.emailAddress || '',
             role: effectiveRole,
           }
         : null

@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2, MapPin, Truck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Marker, Popup } from 'react-leaflet'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, useApi } from '../api'
 import { FleetMarkers } from '../components/map/FleetMarkers'
@@ -7,7 +8,11 @@ import { MapBase } from '../components/map/MapBase'
 import { StatusBadge } from '../components/StatusBadge'
 import { IZTAPALAPA } from '../fleet/sim'
 import { useFleet } from '../fleet/useFleet'
-import type { MeResponse, ProviderOrderItem } from '../types'
+import { pinIcon } from '../components/map/icons'
+import type { MeResponse, OpenRequest, OpenRequestsResponse, ProviderOrderItem } from '../types'
+
+const mxn = (n: number) =>
+  `$${n.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 const INTERVIEW_REDIRECT_KEY = 'aguaflow_interview_redirected'
 
@@ -20,6 +25,8 @@ export function ProviderOrdersPage() {
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [openReqs, setOpenReqs] = useState<OpenRequest[]>([])
+  const [offering, setOffering] = useState<number | null>(null)
 
   // Si el piparo aún no hizo la entrevista del agente, se le manda ahí (una vez por sesión).
   useEffect(() => {
@@ -84,6 +91,56 @@ export function ProviderOrdersPage() {
     }
   }, [request])
 
+  const loadRequests = useCallback(async () => {
+    try {
+      const data = await request<OpenRequestsResponse>('/api/provider/requests')
+      setOpenReqs(data.requests)
+    } catch {
+      setOpenReqs([])
+    }
+  }, [request])
+
+  useEffect(() => {
+    let cancelled = false
+    const poll = async () => {
+      try {
+        const data = await request<OpenRequestsResponse>('/api/provider/requests')
+        if (!cancelled) setOpenReqs(data.requests)
+      } catch {
+        if (!cancelled) setOpenReqs([])
+      }
+    }
+    void poll()
+    const timer = window.setInterval(() => void poll(), 10000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [request])
+
+  async function handleOffer(item: OpenRequest, total?: number) {
+    setOffering(item.id)
+    setMessage(null)
+    try {
+      await request(`/api/provider/requests/${item.id}/offer`, {
+        method: 'POST',
+        // Se respeta el precio que el piparo vio en el botón (la pipa se mueve y el
+        // recálculo en el servidor podría variar unos centavos).
+        body: { total: total ?? item.my_quote },
+      })
+      setMessage(
+        `Ofertaste ${mxn(total ?? item.my_quote)} a ${item.organizer_name ?? 'el cliente'}. ` +
+          'En cuanto el grupo pague al 100 % podrás salir a entregar.',
+      )
+      await Promise.all([loadRequests(), loadOrders()])
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'No se pudo enviar la oferta.')
+      await loadRequests()
+    } finally {
+      setOffering(null)
+    }
+  }
+
   async function handleAccept(item: ProviderOrderItem) {
     setBusyId(item.id)
     setMessage(null)
@@ -127,16 +184,90 @@ export function ProviderOrdersPage() {
         </Link>
       )}
 
-      {myTruck.length > 0 && (
-        <div className="h-40 overflow-hidden rounded-2xl border border-line shadow-2xs">
+      {(myTruck.length > 0 || openReqs.length > 0) && (
+        <div className="h-52 overflow-hidden rounded-2xl border border-line shadow-2xs">
           <MapBase
-            center={[myTruck[0].lat || IZTAPALAPA[0], myTruck[0].lng || IZTAPALAPA[1]]}
-            zoom={13}
-            label="Tu pipa en el mapa"
+            center={[myTruck[0]?.lat || IZTAPALAPA[0], myTruck[0]?.lng || IZTAPALAPA[1]]}
+            zoom={12}
+            label="Tu pipa y las solicitudes cercanas"
           >
-            <FleetMarkers trucks={myTruck} selectedId={myTruck[0].id} />
+            {myTruck.length > 0 && <FleetMarkers trucks={myTruck} selectedId={myTruck[0].id} />}
+            {openReqs.map((r) => (
+              <Marker key={r.id} position={[r.lat, r.lng]} icon={pinIcon}>
+                <Popup>
+                  <strong>{r.organizer_name ?? 'Cliente'}</strong> busca{' '}
+                  {r.liters.toLocaleString('es-MX')} L
+                  <br />
+                  Presupuesto: {r.max_budget !== null ? mxn(r.max_budget) : 'sin tope'} ·{' '}
+                  {r.distance_km} km
+                </Popup>
+              </Marker>
+            ))}
           </MapBase>
         </div>
+      )}
+
+      {openReqs.length > 0 && (
+        <section aria-label="Solicitudes abiertas cerca de ti" className="space-y-2">
+          <h2 className="text-base font-bold text-ink">
+            Buscando pipa cerca de ti <span className="text-ink-subtle">({openReqs.length})</span>
+          </h2>
+          <ul className="grid gap-2 md:grid-cols-2">
+            {openReqs.map((r) => (
+              <li
+                key={r.id}
+                className="rounded-2xl border border-line bg-surface-raised p-3 shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-ink">
+                      {r.organizer_name ?? 'Cliente'} · {r.liters.toLocaleString('es-MX')} L
+                    </p>
+                    <p className="text-xs text-ink-subtle">
+                      {r.address ?? r.zone} · {r.distance_km} km · {r.time_window ?? 'sin horario'}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] text-ink-subtle">Presupuesto</p>
+                    <p className="text-sm font-bold text-ink">
+                      {r.max_budget !== null ? mxn(r.max_budget) : 'sin tope'}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Tu tarifa: <strong>{mxn(r.my_quote)}</strong> (agua {mxn(r.breakdown.water)} +
+                  distancia {mxn(r.breakdown.distance)} + servicio {mxn(r.breakdown.fixed_fee)})
+                </p>
+                {!r.fits_capacity ? (
+                  <p className="mt-2 text-xs font-semibold text-red-700">
+                    Tu pipa no tiene capacidad para estos litros.
+                  </p>
+                ) : (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={offering === r.id}
+                      onClick={() => void handleOffer(r)}
+                      className="rounded-xl bg-turquesa-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-turquesa-700 disabled:opacity-50"
+                    >
+                      Ofertar {mxn(r.my_quote)}
+                    </button>
+                    {!r.fits_budget && r.max_budget !== null && (
+                      <button
+                        type="button"
+                        disabled={offering === r.id}
+                        onClick={() => void handleOffer(r, r.max_budget ?? undefined)}
+                        className="rounded-xl border border-turquesa-400/60 bg-surface-raised px-3 py-1.5 text-xs font-bold text-turquesa-700 hover:bg-turquesa-100 disabled:opacity-50"
+                      >
+                        Aceptar su presupuesto ({mxn(r.max_budget)})
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {message && (
@@ -151,8 +282,8 @@ export function ProviderOrdersPage() {
         </div>
       ) : orders.length === 0 ? (
         <div className="rounded-2xl border border-line bg-surface-raised p-8 text-center text-sm text-ink-muted">
-          Todavía no hay ofertas negociadas. Cambia a <strong>Lupita</strong> y presiona{' '}
-          <strong>Buscar pipa</strong> para generar una solicitud aquí.
+          Aún no tienes pedidos. Cuando un cliente te elija en el mapa o le ofertes a una solicitud
+          cercana, aparecerá aquí.
         </div>
       ) : (
         <div className="space-y-3">
