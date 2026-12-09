@@ -71,6 +71,17 @@ export function ProviderInterviewPage() {
     }
   }
 
+  async function restart() {
+    setError(null)
+    try {
+      setState(
+        await request<InterviewState>('/api/provider/interview', { method: 'POST', body: { reset: true } }),
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo reiniciar la entrevista.')
+    }
+  }
+
   const done = state?.status === 'done'
   const hints = (state?.next_key && HINTS[state.next_key]) || []
 
@@ -139,6 +150,13 @@ export function ProviderInterviewPage() {
               <CheckCircle2 className="h-4 w-4" aria-hidden />
               Ver mis pedidos
             </Link>
+            <button
+              type="button"
+              onClick={() => void restart()}
+              className="mt-3 ml-2 inline-flex items-center gap-1.5 rounded-xl border border-turquesa-400/60 bg-surface-raised px-4 py-2 text-xs font-bold text-turquesa-800 hover:bg-turquesa-100"
+            >
+              Rehacer entrevista
+            </button>
           </div>
         )}
 

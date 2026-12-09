@@ -54,63 +54,59 @@ Pruebas: `pytest`.
 
 Neon Free suspende el cómputo tras unos minutos sin uso; la primera consulta tarda un poco más.
 
-## d) Render Free
+## d) Render Free (API + frontend con un solo Blueprint)
 
-Limitaciones del plan free: sin `preDeployCommand` (por eso `INIT_DB_ON_START`), 512 MB de RAM y el servicio **se duerme a los 15 min** sin tráfico.
+El archivo `render.yaml` está en la **raíz** del repo y crea dos servicios desde `main`:
+`aguaflow-api` (Docker, Flask) y `aguaflow-web` (sitio estático, Vite + pnpm).
 
-**Opción 1: Blueprint**
-1. Sube el repositorio a GitHub (rama `main`).
-2. Render > **New > Blueprint** > elige el repositorio.
-3. En **Blueprint path** escribe `Backend/render.yaml`.
-4. Render pide los valores de `DATABASE_URL`, `CLERK_JWKS_URL`, `CLERK_ISSUER`, `GEMINI_API_KEY`, `FRONTEND_URL` y `EVM_RPC_URL` (déjalos vacíos los que aún no uses, p. ej. `EVM_RPC_URL`).
-5. **Apply**. Render construye la imagen Docker y despliega.
+1. Render > **New > Blueprint** > conecta el repo de AguaFlow > rama `main`.
+2. Render pide los valores secretos (`sync: false`):
+   - `aguaflow-api`:
+     - `DATABASE_URL`: la cadena de Neon (sección c).
+     - `GEMINI_API_KEY`.
+     - `FRONTEND_URL`: si aún no sabes la URL, pon `https://aguaflow-web.onrender.com`.
+   - `aguaflow-web`:
+     - `VITE_API_URL`: `https://aguaflow-api.onrender.com`.
+     - `VITE_WALLETCONNECT_PROJECT_ID`: opcional, se puede dejar vacía.
+3. **Apply**. La API tarda unos minutos (Docker); al arrancar aplica el esquema y los
+   datos de demo en Neon (si ya estaban, no los duplica).
+4. Copia las URLs reales que asignó Render (pueden llevar un sufijo, p. ej.
+   `aguaflow-web-x1y2.onrender.com`). Si no coinciden con lo que capturaste:
+   - corrige `FRONTEND_URL` en la API (sin `/` final; varias con comas);
+   - corrige `VITE_API_URL` en el front y haz **Manual Deploy** del front, porque `VITE_*`
+     se fija al compilar.
+5. Clerk > **Domains / Allowed origins**: agrega la URL del front si Clerk la rechaza.
+6. Prueba: `https://<api>/health` → `{"ok": true, "db": true}` y abre el front.
 
-**Opción 2: Web Service a mano**
-1. Render > **New > Web Service** > repositorio > rama `main`.
-2. **Runtime**: Docker. **Root Directory**: `Backend`. **Plan**: Free.
-3. **Health Check Path**: `/health`.
-4. Agrega las variables de la tabla (sección g), incluidas `INIT_DB_ON_START=1`, `SEED_DEMO=1`, `ALLOW_DEV_AUTH=1`.
-
-Después del primer despliegue:
-
-```bash
-curl https://aguaflow-api.onrender.com/health      # {"db":true,"ok":true}
-```
-
-`FRONTEND_URL` debe ser el origen exacto del front (por ejemplo `https://aguaflow.vercel.app`, sin `/` final; varios con comas). Si no, el navegador bloquea las peticiones por CORS.
-
-**Antes de la demo:** como el servicio se duerme, la primera petición tarda ~50 s. Haz un ping a `/health` unos minutos antes (y otro justo antes de presentar) para despertarlo.
+Notas del plan Free:
+- La API se duerme a los 15 min sin tráfico. Abre `/health` un minuto antes de la demo.
+- El front se construye con `corepack enable && pnpm install --frozen-lockfile && pnpm run build`
+  y Node 24 (pnpm 12 lo exige). Si Render no tiene corepack, cambia el build a
+  `npm i -g pnpm@12.28.0 && pnpm install --frozen-lockfile && pnpm run build`.
 
 ## e) Clerk
 
-**Valores de AguaFlow** (app `app_3NFnBQekd0LmJTzQFyc1dPjPUd6`, instancia de desarrollo; nada de esto es secreto):
+**Valores de AguaFlow** (app `app_3NFnBQekd0LmJTzQFyc1dPjPUd6`, instancia de desarrollo;
+nada de esto es secreto y ya va en `render.yaml`):
 
-| Servicio en Render | Variable | Valor |
+| Servicio | Variable | Valor |
 |---|---|---|
-| Backend | `CLERK_JWKS_URL` | `https://amused-shark-5817.clerk.accounts.dev/.well-known/jwks.json` |
-| Backend | `CLERK_ISSUER` | `https://amused-shark-5817.clerk.accounts.dev` |
-| Backend | `DEMO_CLAIM_PROVIDERS` | `1` (la cuenta con rol proveedor toma "Pipas Don Beto") |
-| Frontend | `VITE_CLERK_PUBLISHABLE_KEY` | `pk_test_YW11c2VkLXNoYXJrLTU4MTcuY2xlcmsuYWNjb3VudHMuZGV2JA` |
-| Frontend | `VITE_DEMO_PROVIDER_ID` | `1` |
+| API | `CLERK_JWKS_URL` | `https://amused-shark-5817.clerk.accounts.dev/.well-known/jwks.json` |
+| API | `CLERK_ISSUER` | `https://amused-shark-5817.clerk.accounts.dev` |
+| API | `ALLOW_DEV_AUTH` | `0` (solo tokens de Clerk) |
+| API | `DEMO_CLAIM_PROVIDERS` | `0` (cada piparo crea su pipa con la entrevista del agente) |
+| Front | `VITE_CLERK_PUBLISHABLE_KEY` | `pk_test_YW11c2VkLXNoYXJrLTU4MTcuY2xlcmsuYWNjb3VudHMuZGV2JA` |
 
-La `CLERK_SECRET_KEY` (`sk_test_…`) **no se usa** en este proyecto: el backend valida
-los tokens con el JWKS público. No la pongas en el front ni en el repo.
+La `CLERK_SECRET_KEY` (`sk_test_…`) **no se usa**: el backend valida los tokens con el
+JWKS público. No la pongas en el front ni en el repo.
 
-En el dashboard de Clerk > **Domains / Allowed origins** agrega la URL del front en
-Render si Clerk la rechaza. Las variables `VITE_*` se leen al compilar: después de
-cambiarlas en Render hay que hacer **Manual Deploy** del front.
-
-Pasos genéricos:
-
-1. En el dashboard de Clerk > **API Keys** (o **Configure > Developers > API keys**) toma el *Frontend API URL*: `https://<tu-dominio-clerk>`.
-2. `CLERK_ISSUER` = `https://<tu-dominio-clerk>` (sin `/` final).
-3. `CLERK_JWKS_URL` = `https://<tu-dominio-clerk>/.well-known/jwks.json`.
-4. El frontend debe mandar el token en cada petición:
-   ```js
-   headers: { Authorization: `Bearer ${await getToken()}` }
-   ```
-5. Cuando funcione, pon `ALLOW_DEV_AUTH=0` (o bórrala) en Render.
-6. El `sub` de Clerk (`user_xxx`) es el `clerk_user_id`. Para que una cuenta real use los datos demo, cambia el `clerk_user_id` correspondiente (ver comentario en `seed_demo.sql`).
+Cómo se comporta con Clerk:
+- Sin sesión, cualquier ruta (incluido un link de invitación `/unirse/CODIGO`) manda al
+  login y, al entrar, regresa a esa ruta. Quien llega por invitación ve "Vecino" preseleccionado.
+- Una cuenta con rol **Proveedor** crea su propia pipa y el agente la entrevista para fijar
+  su tarifa. Sus pedidos los acepta y entrega a mano.
+- Las 12 pipas sembradas son simuladas: aceptan solas, viajan en el mapa y al llegar
+  registran la entrega con evidencia; el hogar solo confirma y califica.
 
 ## f) Tangem (pagos en testnet)
 

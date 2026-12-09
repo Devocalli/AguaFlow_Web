@@ -104,6 +104,9 @@ def provider_accept(order_id):
     version = _version(_body())
     with get_conn() as conn:
         order = _my_provider_order(conn, order_id)
+        # Idempotente: si ya firmó esta versión (p. ej. pipa simulada), no es error.
+        if order["provider_accepted_version"] == version and order["version"] == version:
+            return jsonify(serialize_order(conn, order_id, None))
         if order["status"] != "offered":
             raise ApiError(409, "order_not_offered", "La orden no está ofrecida")
         _check_version(order, version)

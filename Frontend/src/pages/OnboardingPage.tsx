@@ -2,7 +2,7 @@ import { CheckCircle2, Truck, UserCheck, Users } from 'lucide-react'
 import { Logo } from '../components/Logo'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getHomePathForRole, useAppAuth } from '../context/authState'
+import { getHomePathForRole, peekNext, takeNext, useAppAuth } from '../context/authState'
 import type { UserRole } from '../types'
 
 const ROLES: Array<{
@@ -33,7 +33,9 @@ const ROLES: Array<{
 
 export function OnboardingPage() {
   const { user, selectRole } = useAppAuth()
-  const [selected, setSelected] = useState<UserRole>(user?.role ?? 'solicitante')
+  const [selected, setSelected] = useState<UserRole>(
+    user?.role ?? (peekNext()?.startsWith('/unirse') ? 'vecino' : 'solicitante'),
+  )
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
 
@@ -41,7 +43,7 @@ export function OnboardingPage() {
     setSaving(true)
     try {
       await selectRole(selected)
-      navigate(getHomePathForRole(selected))
+      navigate(takeNext() ?? getHomePathForRole(selected))
     } finally {
       setSaving(false)
     }

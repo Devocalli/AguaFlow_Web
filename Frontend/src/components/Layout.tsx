@@ -87,12 +87,15 @@ export function Layout() {
             <span className="titulo-md text-ink">
               AguaFlow
             </span>
-            <StatusBadge tone={USE_MOCKS ? 'amber' : 'emerald'}>
-              {USE_MOCKS ? 'Mocks locales' : 'API real'}
-            </StatusBadge>
+            {!isClerkEnabled && (
+              <StatusBadge tone={USE_MOCKS ? 'amber' : 'emerald'}>
+                {USE_MOCKS ? 'Mocks locales' : 'Modo demo'}
+              </StatusBadge>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
+            {!isClerkEnabled && (
             <div className="hidden items-center gap-1 rounded-xl border border-line bg-surface-sunken p-1 md:flex">
               {(['solicitante', 'vecino', 'proveedor'] as const).map((r) => (
                 <button
@@ -113,6 +116,7 @@ export function Layout() {
                 </button>
               ))}
             </div>
+            )}
 
             {USE_MOCKS && (
               <button

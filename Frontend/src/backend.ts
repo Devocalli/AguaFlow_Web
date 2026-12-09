@@ -105,7 +105,8 @@ const DEMO_USER_IDS: Record<UserRole, string> = {
 }
 
 /** Con Clerk, la cuenta de proveedor "reclama" la pipa sembrada con este id. */
-const DEMO_PROVIDER_ID = Number(import.meta.env.VITE_DEMO_PROVIDER_ID ?? '1') || null
+// Solo si se define a propósito: una cuenta proveedor toma una pipa sembrada.
+const DEMO_PROVIDER_ID = Number(import.meta.env.VITE_DEMO_PROVIDER_ID ?? '') || null
 
 export class BackendError extends Error {
   status: number

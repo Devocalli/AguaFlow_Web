@@ -1,0 +1,73 @@
+# Render Blueprint de AguaFlow (plan Free): API Flask en Docker + frontend estático.
+#
+#   Dashboard de Render > New > Blueprint > repositorio de AguaFlow (rama main).
+#   Render lee este archivo y crea los dos servicios. Los valores con "sync: false"
+#   te los pide al crear el Blueprint y NO viven en git.
+#
+# Plan Free: la API se duerme a los 15 min sin tráfico (la primera petición tarda
+# ~50 s) y no hay preDeployCommand: el esquema se aplica al arrancar con
+# INIT_DB_ON_START=1 (schema.sql y seed.sql son idempotentes). La base es Neon Free.
+
+services:
+  # ------------------------------------------------------------------ API
+  - type: web
+    name: aguaflow-api
+    runtime: docker
+    plan: free
+    branch: main
+    rootDir: Backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: INIT_DB_ON_START      # aplica schema.sql + seed.sql al arrancar
+        value: "1"
+      - key: SEED_DEMO             # usuarios y pedido de respaldo de la demo
+        value: "1"
+      - key: ALLOW_DEV_AUTH        # 0: solo tokens de Clerk (nadie suplanta con X-User-Id)
+        value: "0"
+      - key: DEMO_CLAIM_PROVIDERS  # 0: cada piparo crea su pipa con la entrevista del agente
+        value: "0"
+      - key: PAYMENT_MODE          # mixed: sin tx_hash el pago se simula; con tx_hash es Tangem
+        value: mixed
+      - key: TANGEM_VERIFY
+        value: "0"
+      - key: EVM_CHAIN_ID          # Sepolia
+        value: "11155111"
+      - key: CLERK_JWKS_URL        # público (instancia de desarrollo de Clerk)
+        value: https://amused-shark-5817.clerk.accounts.dev/.well-known/jwks.json
+      - key: CLERK_ISSUER
+        value: https://amused-shark-5817.clerk.accounts.dev
+      # --- Secretos: se capturan en Render ---
+      - key: DATABASE_URL          # cadena de Neon (…?sslmode=require&channel_binding=require)
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FRONTEND_URL          # https://aguaflow-web.onrender.com (sin "/" final)
+        sync: false
+
+  # ------------------------------------------------------------- frontend
+  - type: web
+    name: aguaflow-web
+    runtime: static
+    branch: main
+    rootDir: Frontend
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm run build
+    staticPublishPath: dist
+    autoDeployTrigger: commit
+    routes:
+      - type: rewrite              # SPA: /pedir, /unirse/ABC… sirven index.html
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "24"   # pnpm 12 pide Node ^24.15; corepack viene en Node 24
+      - key: VITE_USE_MOCKS
+        value: "false"
+      - key: VITE_CLERK_PUBLISHABLE_KEY   # pública (pk_test_…)
+        value: pk_test_YW11c2VkLXNoYXJrLTU4MTcuY2xlcmsuYWNjb3VudHMuZGV2JA
+      - key: VITE_API_URL          # https://aguaflow-api.onrender.com (sin "/" final)
+        sync: false
+      - key: VITE_WALLETCONNECT_PROJECT_ID   # opcional: botón Tangem (cloud.reown.com)
+        sync: false

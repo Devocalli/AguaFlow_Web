@@ -274,6 +274,9 @@ def negotiate_order(order_id):
                     WHERE id = %s""",
                 (best["provider_id"], best["total"], order_id),
             )
+            from routes.fleet import auto_accept
+            auto_accept(conn, order_id, conn.execute(
+                "SELECT * FROM providers WHERE id = %s", (best["provider_id"],)).fetchone())
             members = conn.execute(
                 "SELECT id, liters FROM order_members WHERE order_id = %s ORDER BY id", (order_id,)
             ).fetchall()

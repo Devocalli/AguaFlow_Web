@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { AppAuthProvider } from './context/AuthContext'
-import { getHomePathForRole, useAppAuth } from './context/authState'
+import { getHomePathForRole, rememberNext, takeNext, useAppAuth } from './context/authState'
 import { JoinOrderPage } from './pages/JoinOrderPage'
 import { MyOrdersPage } from './pages/MyOrdersPage'
 import { LoginPage } from './pages/LoginPage'
@@ -16,6 +16,7 @@ import { ProviderOrdersPage } from './pages/ProviderOrdersPage'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, hasCompletedOnboarding } = useAppAuth()
+  const location = useLocation()
 
   if (!isLoaded) {
     return (
@@ -26,10 +27,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (!isSignedIn) {
+    rememberNext(location.pathname + location.search)
     return <Navigate to="/login" replace />
   }
 
   if (!hasCompletedOnboarding) {
+    rememberNext(location.pathname + location.search)
     return <Navigate to="/onboarding" replace />
   }
 
@@ -39,7 +42,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 function RoleHomeRedirect() {
   const { user } = useAppAuth()
   if (!user) return <Navigate to="/login" replace />
-  return <Navigate to={getHomePathForRole(user.role)} replace />
+  return <Navigate to={takeNext() ?? getHomePathForRole(user.role)} replace />
 }
 
 export default function App() {

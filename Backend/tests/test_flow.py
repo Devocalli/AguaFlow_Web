@@ -56,8 +56,8 @@ def _accepted(client):
     assert client.post(f"/api/orders/{oid}/accept", json={"version": v - 1}, headers=LUPITA).status_code == 409
     assert client.post(f"/api/orders/{oid}/accept", json={"version": v}, headers=LUPITA).status_code == 200
     assert client.post(f"/api/orders/{oid}/accept", json={"version": v}, headers=ARIANA).status_code == 200
-    # el organizador no acepta por otros: aún falta el proveedor
-    assert client.get(f"/api/orders/{oid}", headers=LUPITA).get_json()["status"] == "offered"
+    # Don Beto es una pipa sembrada (sin cuenta real de Clerk): firma sola la versión vigente
+    assert client.get(f"/api/orders/{oid}", headers=LUPITA).get_json()["status"] == "accepted"
     r = client.get("/api/provider/orders", headers=BETO)
     assert r.status_code == 200 and any(o["id"] == oid for o in r.get_json())
     r = client.post(f"/api/provider/orders/{oid}/accept", json={"version": v}, headers=BETO)

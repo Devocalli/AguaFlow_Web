@@ -3,7 +3,7 @@ import { Logo } from '../components/Logo'
 import { ArrowRight, Truck, UserCheck, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { getHomePathForRole, useAppAuth } from '../context/authState'
+import { getHomePathForRole, takeNext, useAppAuth } from '../context/authState'
 import type { UserRole } from '../types'
 
 // Clerk dentro de nuestra tarjeta: sin segunda tarjeta, sin título ni pie
@@ -24,7 +24,12 @@ export function LoginPage() {
   const navigate = useNavigate()
 
   if (isLoaded && isSignedIn) {
-    return <Navigate to={user ? getHomePathForRole(user.role) : '/onboarding'} replace />
+    return (
+      <Navigate
+        to={user ? (takeNext() ?? getHomePathForRole(user.role)) : '/onboarding'}
+        replace
+      />
+    )
   }
 
   function handleDemo(role?: UserRole) {
@@ -76,15 +81,15 @@ export function LoginPage() {
                 {tab === 'signin' ? (
                   <SignIn
                     routing="hash"
-                    forceRedirectUrl="/onboarding"
-                    signUpForceRedirectUrl="/onboarding"
+                    forceRedirectUrl="/"
+                    signUpForceRedirectUrl="/"
                     appearance={EMBEDDED_CLERK}
                   />
                 ) : (
                   <SignUp
                     routing="hash"
-                    forceRedirectUrl="/onboarding"
-                    signInForceRedirectUrl="/onboarding"
+                    forceRedirectUrl="/"
+                    signInForceRedirectUrl="/"
                     appearance={EMBEDDED_CLERK}
                   />
                 )}

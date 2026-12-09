@@ -15,6 +15,28 @@ from auth import require_user
 from common import ApiError, lock_order, money, new_invite_code, num, serialize_order, split, touch
 from db import get_conn
 
+# Evidencia que dejan las pipas simuladas al llegar (dibujo de una pipa).
+SIM_EVIDENCE = (
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 70'>"
+    "<rect width='120' height='70' fill='%23E6F4F3'/><rect x='10' y='22' width='62' height='28' rx='6' "
+    "fill='%230A7C7A'/><rect x='74' y='30' width='30' height='20' rx='4' fill='%230B2545'/>"
+    "<circle cx='30' cy='54' r='7' fill='%230B2545'/><circle cx='88' cy='54' r='7' fill='%230B2545'/></svg>"
+)
+
+
+def is_simulated(prov) -> bool:
+    """Pipa de demo (sembrada, sin cuenta real de Clerk): acepta y entrega sola."""
+    return bool(prov) and not str(prov.get("clerk_user_id") or "").startswith("user_")
+
+
+def auto_accept(conn, order_id: int, prov) -> None:
+    """Las pipas simuladas firman en automático la versión vigente del pedido."""
+    if is_simulated(prov):
+        conn.execute(
+            "UPDATE orders SET provider_accepted_version = version WHERE id = %s", (order_id,)
+        )
+
+
 bp = Blueprint("fleet", __name__)
 
 
@@ -291,6 +313,7 @@ def create_direct():
                VALUES (%s, %s, 1, %s, %s)""",
             (order_id, provider_id, total, f"Elegiste a {prov['name']}: total ${total:,.2f}"),
         )
+        auto_accept(conn, order_id, prov)
         out = serialize_order(conn, order_id, g.household["id"])
     return jsonify(out), 201
 
@@ -336,6 +359,7 @@ def requote_direct(conn, order) -> None:
         (order["id"], p["id"], nxt, total,
          f"Pedido actualizado a {liters:,} L con {p['name']}: total ${total:,.2f}"),
     )
+    auto_accept(conn, order["id"], p)
 
 
 # ---------------------------------------------------------------- rastreo
@@ -360,6 +384,18 @@ def tracking(order_id):
         prov = None
         if order["provider_id"] is not None:
             prov = conn.execute("SELECT * FROM providers WHERE id = %s", (order["provider_id"],)).fetchone()
+        # Pipa simulada que ya llegó: registra la entrega de cada casa con evidencia.
+        disp0 = order["dispatched_at"].timestamp() if order["dispatched_at"] else None
+        if (order["status"] == "funded" and is_simulated(prov)
+                and fleet.tracking_phase(order["status"], disp0, t) == "llego"):
+            done = conn.execute(
+                """UPDATE order_members SET delivered_liters = liters, evidence_url = %s,
+                                            delivery_status = 'delivered'
+                    WHERE order_id = %s AND delivery_status = 'pending' RETURNING id""",
+                (SIM_EVIDENCE, order_id),
+            ).fetchall()
+            if done:
+                touch(conn, order_id)
 
     disp = order["dispatched_at"].timestamp() if order["dispatched_at"] else None
     phase = fleet.tracking_phase(order["status"], disp, t)

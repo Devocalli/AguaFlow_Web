@@ -40,6 +40,16 @@ def _load(prov: dict) -> dict:
     if not st:
         st = {"status": "done" if prov.get("interview_done") else "in_progress",
               "answers": {}, "messages": [], "pricing": None}
+    if st.get("status") == "done" and not st.get("pricing"):
+        # Pipa sembrada: se muestra su tarifa vigente como resultado de la entrevista.
+        st = {**st, "pricing": {
+            "price_per_1000": float(prov.get("price_per_1000") or 0),
+            "price_per_km": float(prov.get("price_per_km") or 0),
+            "fixed_fee": float(prov.get("fixed_fee") or 0),
+            "min_total": float(prov.get("min_total") or 0),
+            "explanation": "Esta es tu tarifa vigente. Si cambiaron tus precios u horarios, "
+                           "rehaz la entrevista y el agente la recalcula con el mercado de tu zona.",
+        }}
     return st
 
 
@@ -64,7 +74,7 @@ def post_interview():
         st = _load(prov)
         if body.get("reset"):
             st = {"status": "in_progress", "answers": {}, "messages": [], "pricing": None}
-        elif prov["interview_done"] and st.get("status") == "done" and not st.get("pricing"):
+        elif prov["interview_done"] and st.get("status") == "done" and not message:
             # Pipa sembrada (entrevista hecha sin historial): se devuelve tal cual.
             return jsonify(_state_json(st))
 

@@ -331,3 +331,33 @@ def test_interview_pricing_clamped_to_market():
                              {"median_1000": 200, "median_km": 12, "scope": "global", "tier": "nuevo",
                               "tier_factor": 1})
     assert p["price_per_1000"] >= 170
+
+
+def test_simulated_pipa_accepts_and_delivers_by_itself(client, clock):
+    """Las pipas sembradas (sin cuenta real de Clerk) firman y entregan solas."""
+    o = _direct(client, clock).get_json()
+    oid = o["id"]
+    assert client.post(f"/api/orders/{oid}/accept", json={"version": 1}, headers=LUPITA).get_json()["status"] == "accepted"
+    r = client.post(f"/api/orders/{oid}/pay", json={"idempotency_key": f"s-{oid}"}, headers=LUPITA)
+    assert r.get_json()["status"] == "funded"
+    assert client.get(f"/api/orders/{oid}/tracking", headers=LUPITA).get_json()["phase"] == "en_camino"
+    clock.t += 200
+    assert client.get(f"/api/orders/{oid}/tracking", headers=LUPITA).get_json()["phase"] == "llego"
+    me = client.get(f"/api/orders/{oid}", headers=LUPITA).get_json()["members"][0]
+    assert me["delivery_status"] == "delivered" and me["delivered_liters"] == 2500
+    assert me["evidence_url"].startswith("data:image/svg+xml")
+    # confirmar habilita calificar
+    r = client.post(f"/api/orders/{oid}/confirm", json={"ok": True}, headers=LUPITA)
+    assert r.status_code == 200 and r.get_json()["can_rate"] is True
+
+
+def test_real_clerk_provider_must_accept(client, clock):
+    """Una pipa con cuenta real de Clerk (user_…) no firma sola."""
+    pid = _beto_id(client)
+    _sql("UPDATE providers SET clerk_user_id = 'user_real_beto' WHERE id = %s", (pid,))
+    try:
+        o = _direct(client, clock, provider=pid).get_json()
+        client.post(f"/api/orders/{o['id']}/accept", json={"version": 1}, headers=LUPITA)
+        assert client.get(f"/api/orders/{o['id']}", headers=LUPITA).get_json()["status"] == "offered"
+    finally:
+        _sql("UPDATE providers SET clerk_user_id = 'demo_beto' WHERE id = %s", (pid,))
