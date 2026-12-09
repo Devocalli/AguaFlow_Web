@@ -66,7 +66,7 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-surface pb-16 md:pb-8">
+    <div className="min-h-screen bg-surface pb-16 md:pb-8 lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden lg:pb-0">
       <header className="sticky top-0 z-30 border-b border-line bg-surface-raised/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -173,7 +173,7 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pt-5">
+      <main className="mx-auto w-full max-w-6xl px-4 pt-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-4">
         <Outlet />
       </main>
     </div>

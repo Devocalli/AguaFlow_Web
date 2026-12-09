@@ -43,6 +43,7 @@ export function OrderDetailPage() {
 
   const [toast, setToast] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string } | null>(null)
   const [copied, setCopied] = useState(false)
+  const [showFullLog, setShowFullLog] = useState(false)
   const [negotiating, setNegotiating] = useState(false)
   const [accepting, setAccepting] = useState(false)
 
@@ -236,7 +237,7 @@ export function OrderDetailPage() {
         : myMember?.payment_status ?? 'pending'
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4 lg:h-full">
       {toast && (
         <div
           className={`rounded-xl border px-4 py-3 text-xs font-bold ${
@@ -293,6 +294,10 @@ export function OrderDetailPage() {
         )}
       </div>
 
+      <div
+        className={`grid gap-4 lg:min-h-0 lg:flex-1 ${order.offer ? 'lg:grid-cols-2' : ''}`}
+      >
+      <div className="space-y-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
       {/* Tarjeta Invita a tus vecinos */}
       <section className="rounded-2xl border border-turquesa-400/40 bg-turquesa-100/70 p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -300,7 +305,7 @@ export function OrderDetailPage() {
             <Link2 className="mt-0.5 h-5 w-5 shrink-0 text-turquesa-700" />
             <div>
               <h2 className="titulo-md text-ink">Invita a tus vecinos</h2>
-              <p className="text-xs text-ink-muted">
+              <p className="text-xs text-ink-muted lg:hidden">
                 Comparte este link para que reserven sus propios litros y el reparto se calcule solo:
               </p>
               <p className="mt-1 break-all rounded-lg bg-surface-raised px-2.5 py-1 font-mono text-xs text-turquesa-800 ring-1 ring-turquesa-400/40">
@@ -334,12 +339,21 @@ export function OrderDetailPage() {
           <div className="mb-3 flex items-center gap-2">
             <Bot className="h-4 w-4 text-turquesa-600" />
             <h2 className="titulo-md text-ink">Negociación del agente</h2>
+            {order.negotiation_log.length > 2 && (
+              <button
+                type="button"
+                onClick={() => setShowFullLog((v) => !v)}
+                className="ml-auto text-xs font-semibold text-turquesa-700 hover:underline"
+              >
+                {showFullLog ? 'Ver menos' : `Ver las ${order.negotiation_log.length} entradas`}
+              </button>
+            )}
           </div>
-          <div className="space-y-2">
-            {order.negotiation_log.map((entry) => (
+          <div className="space-y-1.5">
+            {(showFullLog ? order.negotiation_log : order.negotiation_log.slice(-2)).map((entry) => (
               <div
                 key={entry.id}
-                className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-ink"
+                className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink"
               >
                 <p>{entry.message}</p>
                 <span className="mt-1 block nota text-ink-subtle">{entry.timestamp}</span>
@@ -356,6 +370,8 @@ export function OrderDetailPage() {
         </section>
       )}
 
+      </div>
+      <div className="space-y-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
       {/* OfertaCard + Aceptar mi parte + Pagar mi parte + Barra de fondeo */}
       {order.offer && (
         <section className="space-y-4">
@@ -555,7 +571,7 @@ export function OrderDetailPage() {
       )}
 
       {/* Paso 4: Liquidación de mi parte */}
-      {settlement && (
+      {settlement && (settlement.paid > 0 || settlement.refunded > 0) && (
         <section className="rounded-2xl border border-line bg-surface-raised p-4 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -595,6 +611,8 @@ export function OrderDetailPage() {
           </div>
         </section>
       )}
+      </div>
+      </div>
     </div>
   )
 }
