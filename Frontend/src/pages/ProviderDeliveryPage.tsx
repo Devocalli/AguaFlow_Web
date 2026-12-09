@@ -1,7 +1,7 @@
 import { ArrowLeft, Camera, CheckCircle2, Lock, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useApi } from '../api'
+import { isOrderLike, useApi } from '../api'
 import { StatusBadge } from '../components/StatusBadge'
 import { useOrder } from '../hooks/useOrder'
 import type { Order } from '../types'
@@ -36,7 +36,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 export function ProviderDeliveryPage() {
   const { id } = useParams<{ id: string }>()
   const { request } = useApi()
-  const { order, setOrder, loading, error } = useOrder(id)
+  const { order, setOrder, loading, error, refresh } = useOrder(id)
 
   const [drafts, setDrafts] = useState<
     Record<string, { liters: number; photoDataUrl: string | null; notes: string }>
@@ -102,7 +102,11 @@ export function ProviderDeliveryPage() {
           notes: draft.notes,
         },
       })
-      setOrder(updated)
+      if (isOrderLike(updated)) {
+        setOrder(updated)
+      } else {
+        await refresh()
+      }
       setFeedback('Entrega registrada correctamente para esta casa.')
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Error al registrar entrega.')

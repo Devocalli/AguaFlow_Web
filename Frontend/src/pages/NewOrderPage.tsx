@@ -1,7 +1,7 @@
-import { Bot, CheckCircle2, Send } from 'lucide-react'
+import { Bot, CheckCircle2, Send, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApi } from '../api'
+import { setLastOrderId, useApi } from '../api'
 import type { Order } from '../types'
 
 export function NewOrderPage() {
@@ -15,6 +15,7 @@ export function NewOrderPage() {
 
   const [draftOrder, setDraftOrder] = useState<Order | null>(null)
   const [liters, setLiters] = useState(5000)
+  const [myLiters, setMyLiters] = useState(2500)
   const [zone, setZone] = useState('')
   const [schedule, setSchedule] = useState('')
   const [maxBudget, setMaxBudget] = useState(1000)
@@ -31,9 +32,11 @@ export function NewOrderPage() {
       })
       setDraftOrder(created)
       setLiters(created.liters)
+      setMyLiters(created.members[0]?.liters ?? Math.round(created.liters / 2))
       setZone(created.zone)
       setSchedule(created.schedule)
       setMaxBudget(created.max_budget)
+      setLastOrderId(created.id)
       setText('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo interpretar tu solicitud.')
@@ -52,12 +55,15 @@ export function NewOrderPage() {
         method: 'PATCH',
         body: {
           liters,
+          my_liters: myLiters,
           zone,
           schedule,
           max_budget: maxBudget,
         },
       })
-      navigate(`/pedido/${updated.id}`)
+      const targetId = updated?.id ?? draftOrder.id
+      setLastOrderId(targetId)
+      navigate(`/pedido/${targetId}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al confirmar la ficha.')
     } finally {
@@ -69,11 +75,11 @@ export function NewOrderPage() {
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
         <h1 className="text-xl font-extrabold text-slate-900">
-          Nuevo pedido con el agente (S01, S08)
+          Pedir agua con el agente (S01, S08)
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Escribe cuántos litros necesitas, tu zona, horario y presupuesto máximo. Podrás corregir
-          la ficha interpretada antes de confirmar.
+          Escríbele lo que necesitas. El agente interpreta litros, zona, horario y tope máximo para
+          que lo confirmes o corrijas antes de buscar proveedores.
         </p>
       </div>
 
@@ -85,28 +91,34 @@ export function NewOrderPage() {
 
       {/* Caja de chat */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <div className="mb-3 flex flex-wrap gap-2">
+        <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+          <Sparkles className="h-3.5 w-3.5 text-sky-600" />
+          Ejemplos rápidos para demo:
+        </div>
+        <div className="mb-4 flex flex-wrap gap-2">
           <button
             type="button"
+            disabled={sending}
             onClick={() =>
               void handleSendPrompt(
                 'Necesitamos 5,000 litros para hoy en dos casas contiguas en Col. Del Valle, máximo $1,000 entre ambas.',
               )
             }
-            className="rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+            className="rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 ring-1 ring-sky-200 transition hover:bg-sky-100"
           >
-            Ejemplo Lupita + Ariana (5,000 L · máx $1,000)
+            Lupita + Ariana (5,000 L · máx $1,000)
           </button>
           <button
             type="button"
+            disabled={sending}
             onClick={() =>
               void handleSendPrompt(
                 'Necesito 5,000 litros para hoy en Col. Del Valle con presupuesto máximo de $450.',
               )
             }
-            className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+            className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100"
           >
-            Probar presupuesto bajo ($450)
+            Probar sin oferta ($450)
           </button>
         </div>
 
@@ -135,83 +147,108 @@ export function NewOrderPage() {
         </form>
       </section>
 
-      {/* Burbuja del agente con ficha editable */}
+      {/* Conversación + Ficha editable */}
       {draftOrder && (
-        <section className="rounded-2xl border border-sky-200 bg-white p-5 shadow-2xs">
-          <div className="flex items-start gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
-              <Bot className="h-5 w-5" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-bold text-slate-900">
-                Esto es lo que entendí de tu mensaje:
-              </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                “{draftOrder.raw_text}” — Revisa y corrige cualquier campo antes de confirmar (S08).
-              </p>
+        <section className="space-y-3">
+          <div className="flex justify-end">
+            <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-sky-600 px-4 py-2.5 text-sm text-white shadow-2xs">
+              {draftOrder.raw_text}
             </div>
           </div>
 
-          <form onSubmit={(e) => void handleConfirm(e)} className="mt-4 space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Litros totales
-                </label>
-                <input
-                  type="number"
-                  min={500}
-                  step={500}
-                  value={liters}
-                  onChange={(e) => setLiters(Number(e.target.value) || 0)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold"
-                />
+          <div className="rounded-2xl border border-sky-200 bg-white p-5 shadow-2xs">
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                <Bot className="h-5 w-5" />
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Presupuesto máximo (MXN)
-                </label>
-                <input
-                  type="number"
-                  min={100}
-                  step={50}
-                  value={maxBudget}
-                  onChange={(e) => setMaxBudget(Number(e.target.value) || 0)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-emerald-700"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Zona / Colonia</label>
-                <input
-                  type="text"
-                  value={zone}
-                  onChange={(e) => setZone(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Horario</label>
-                <input
-                  type="text"
-                  value={schedule}
-                  onChange={(e) => setSchedule(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
+              <div className="flex-1">
+                <p className="text-sm font-bold text-slate-900">
+                  Ficha interpretada por el agente
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Revisa y corrige cualquier dato antes de continuar; el agente no asumirá
+                  capacidad ni excederá tu presupuesto máximo (S08).
+                </p>
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={confirming}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 py-3 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-50"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {confirming ? 'Confirmando...' : 'Confirmar ficha e ir al pedido'}
-            </button>
-          </form>
+            <form onSubmit={(e) => void handleConfirm(e)} className="mt-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Litros totales del pedido
+                  </label>
+                  <input
+                    type="number"
+                    min={500}
+                    step={500}
+                    value={liters}
+                    onChange={(e) => setLiters(Number(e.target.value) || 0)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Litros para mi casa
+                  </label>
+                  <input
+                    type="number"
+                    min={500}
+                    step={250}
+                    value={myLiters}
+                    onChange={(e) => setMyLiters(Number(e.target.value) || 0)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-sky-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Presupuesto máximo total (MXN)
+                  </label>
+                  <input
+                    type="number"
+                    min={100}
+                    step={50}
+                    value={maxBudget}
+                    onChange={(e) => setMaxBudget(Number(e.target.value) || 0)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-emerald-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Horario</label>
+                  <input
+                    type="text"
+                    value={schedule}
+                    onChange={(e) => setSchedule(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Zona / Colonia
+                  </label>
+                  <input
+                    type="text"
+                    value={zone}
+                    onChange={(e) => setZone(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={confirming}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 py-3 text-sm font-bold text-white shadow-2xs hover:bg-sky-700 disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {confirming ? 'Confirmando...' : 'Confirmar ficha e ir al grupo'}
+              </button>
+            </form>
+          </div>
         </section>
       )}
     </div>

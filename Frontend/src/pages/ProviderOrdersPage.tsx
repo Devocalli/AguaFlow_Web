@@ -5,6 +5,16 @@ import { ApiError, useApi } from '../api'
 import { StatusBadge } from '../components/StatusBadge'
 import type { ProviderOrderItem } from '../types'
 
+function extractOrderList(raw: unknown): ProviderOrderItem[] {
+  if (Array.isArray(raw)) return raw as ProviderOrderItem[]
+  if (raw && typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>
+    if (Array.isArray(obj.orders)) return obj.orders as ProviderOrderItem[]
+    if (Array.isArray(obj.items)) return obj.items as ProviderOrderItem[]
+  }
+  return []
+}
+
 export function ProviderOrdersPage() {
   const { request } = useApi()
   const [orders, setOrders] = useState<ProviderOrderItem[]>([])
@@ -14,8 +24,8 @@ export function ProviderOrdersPage() {
 
   const loadOrders = useCallback(async () => {
     try {
-      const list = await request<ProviderOrderItem[]>('/api/provider/orders')
-      setOrders(list)
+      const raw = await request<unknown>('/api/provider/orders')
+      setOrders(extractOrderList(raw))
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Error al cargar pedidos.')
     } finally {
@@ -27,9 +37,9 @@ export function ProviderOrdersPage() {
     let cancelled = false
     const poll = async () => {
       try {
-        const list = await request<ProviderOrderItem[]>('/api/provider/orders')
+        const raw = await request<unknown>('/api/provider/orders')
         if (!cancelled) {
-          setOrders(list)
+          setOrders(extractOrderList(raw))
           setLoading(false)
         }
       } catch (err) {
@@ -75,11 +85,11 @@ export function ProviderOrdersPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-extrabold text-slate-900">
-          Pedidos para proveedor (Pipas del Valle)
+          Pedidos para proveedor
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Acepta la misma versión que los compradores y verifica que el fondeo esté al 100% antes de
-          salir a entregar.
+          Acepta la misma versión que los compradores y verifica que el fondeo llegue al 100% antes
+          de despachar la pipa. Actualización automática cada 3 s.
         </p>
       </div>
 
@@ -95,16 +105,16 @@ export function ProviderOrdersPage() {
         </div>
       ) : orders.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-          Todavía no hay ofertas negociadas. Cambia a <strong>Lupita</strong> y presiona{' '}
-          <strong>Buscar pipa</strong> para generar una solicitud aquí.
+          Todavía no hay ofertas negociadas pendientes. Cuando una solicitante presione{' '}
+          <strong>Buscar pipa</strong>, aparecerá aquí automáticamente.
         </div>
       ) : (
         <div className="space-y-3">
           {orders.map((item) => {
+            const confirmed = item.funding?.confirmed ?? 0
+            const totalFunding = item.funding?.total ?? item.total_mxn
             const pct =
-              item.funding.total > 0
-                ? Math.min(100, Math.round((item.funding.confirmed / item.funding.total) * 100))
-                : 0
+              totalFunding > 0 ? Math.min(100, Math.round((confirmed / totalFunding) * 100)) : 0
             return (
               <div
                 key={item.id}
@@ -112,7 +122,7 @@ export function ProviderOrdersPage() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-base font-extrabold text-slate-900">{item.zone}</h2>
                       <StatusBadge tone="sky">v{item.version}</StatusBadge>
                       <StatusBadge tone={pct >= 100 ? 'emerald' : 'amber'}>
@@ -131,9 +141,18 @@ export function ProviderOrdersPage() {
                       ${item.total_mxn.toLocaleString('es-MX')} MXN
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Confirmado: ${item.funding.confirmed.toLocaleString('es-MX')}
+                      Confirmado: ${confirmed.toLocaleString('es-MX')}
                     </p>
                   </div>
+                </div>
+
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      pct >= 100 ? 'bg-emerald-500' : 'bg-sky-500'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">

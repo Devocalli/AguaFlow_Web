@@ -1,7 +1,7 @@
 import { CheckCircle2, Droplets, MapPin, ShieldCheck, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useApi } from '../api'
+import { setLastOrderId, useApi } from '../api'
 import type { Order } from '../types'
 
 export function JoinOrderPage() {
@@ -11,7 +11,8 @@ export function JoinOrderPage() {
 
   const [preview, setPreview] = useState<Order | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [previewError, setPreviewError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const [liters, setLiters] = useState(2500)
   const [address, setAddress] = useState('Calle Sauces #44 (casa contigua), Col. Del Valle')
@@ -19,39 +20,70 @@ export function JoinOrderPage() {
   const [declined, setDeclined] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
     async function loadPreview() {
       if (!code) return
-      setLoading(true)
+      const encoded = encodeURIComponent(code)
       try {
-        const data = await request<Order>(`/api/orders/invite/${encodeURIComponent(code)}`)
-        setPreview(data)
-        setError(null)
+        const data = await request<Order>(`/api/orders/invite/${encoded}`)
+        if (!cancelled) {
+          setPreview(data)
+          setPreviewError(null)
+          setLoading(false)
+        }
+        return
+      } catch {
+        // Fallback si el backend de José expone GET /api/orders/join/:code
+      }
+
+      try {
+        const data = await request<Order>(`/api/orders/join/${encoded}`)
+        if (!cancelled) {
+          setPreview(data)
+          setPreviewError(null)
+          setLoading(false)
+        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'No encontramos esa invitación.')
-      } finally {
-        setLoading(false)
+        if (!cancelled) {
+          setPreview(null)
+          setPreviewError(
+            err instanceof Error ? err.message : 'No se pudo cargar vista previa.',
+          )
+          setLoading(false)
+        }
       }
     }
+
     void loadPreview()
+    return () => {
+      cancelled = true
+    }
   }, [code, request])
 
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault()
     if (!code) return
     setJoining(true)
-    setError(null)
+    setSubmitError(null)
     try {
       const updated = await request<Order>('/api/orders/join', {
         method: 'POST',
         body: {
           invite_code: code,
+          code,
           liters,
           address,
         },
       })
-      navigate(`/pedido/${updated.id}`)
+      const targetId = updated?.id ?? preview?.id
+      if (targetId) {
+        setLastOrderId(targetId)
+        navigate(`/pedido/${targetId}`)
+      } else {
+        navigate('/')
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo unir al grupo.')
+      setSubmitError(err instanceof Error ? err.message : 'No se pudo unir al grupo.')
     } finally {
       setJoining(false)
     }
@@ -74,21 +106,10 @@ export function JoinOrderPage() {
           No se creó ninguna reserva ni deuda. Tu dirección y datos siguen protegidos (V08).
         </p>
         <Link
-          to="/"
+          to="/unirse"
           className="mt-4 inline-block rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white"
         >
-          Volver al inicio
-        </Link>
-      </div>
-    )
-  }
-
-  if (error || !preview) {
-    return (
-      <div className="mx-auto max-w-md rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-900">
-        <p className="font-bold">{error ?? 'Invitación inválida'}</p>
-        <Link to="/" className="mt-3 inline-block text-xs font-bold underline">
-          Ir al inicio
+          Volver
         </Link>
       </div>
     )
@@ -97,22 +118,54 @@ export function JoinOrderPage() {
   return (
     <div className="mx-auto max-w-lg space-y-4">
       <div className="rounded-2xl border border-teal-200 bg-white p-5 shadow-2xs">
-        <div className="flex items-center gap-2 text-xs font-bold text-teal-700">
-          <Droplets className="h-4 w-4" />
-          Invitación a compra colectiva (V01, V02, V08)
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
+            <Droplets className="h-4 w-4" />
+            Invitación a compra colectiva (V01, V02, V08)
+          </span>
+          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">
+            {code}
+          </span>
         </div>
-        <h1 className="mt-2 text-xl font-extrabold text-slate-900">
-          Te invitó {preview.organizer_name}
-        </h1>
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-          <MapPin className="h-4 w-4 text-slate-400" />
-          Zona: <strong>{preview.zone}</strong> · {preview.schedule}
-        </p>
+
+        {preview ? (
+          <>
+            <h1 className="mt-2 text-xl font-extrabold text-slate-900">
+              Te invitó {preview.organizer_name}
+            </h1>
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
+              <MapPin className="h-4 w-4 text-slate-400" />
+              Zona: <strong>{preview.zone}</strong> · {preview.schedule}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Reservados actualmente: {preview.liters.toLocaleString('es-MX')} L en{' '}
+              {preview.members.length} hogar(es).
+            </p>
+          </>
+        ) : (
+          <div className="mt-2">
+            <h1 className="text-xl font-extrabold text-slate-900">
+              Unirme al grupo {code}
+            </h1>
+            {previewError && (
+              <p className="mt-1 text-xs text-amber-800">
+                Vista previa no disponible ({previewError}), pero puedes confirmar tus litros para
+                unirte.
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
           Recibir este link <strong>no te inscribe ni te obliga a nada</strong>. Si te conviene,
-          declara los litros que caben en tu cisterna.
+          declara únicamente los litros que caben en tu cisterna.
         </div>
+
+        {submitError && (
+          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+            {submitError}
+          </div>
+        )}
 
         <form onSubmit={(e) => void handleJoin(e)} className="mt-4 space-y-3">
           <div>

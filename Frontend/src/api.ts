@@ -1,9 +1,13 @@
 import { useCallback } from 'react'
 import { useAppAuth } from './context/authState'
 import type {
+  FundingSummary,
   LogEntry,
   Member,
+  Offer,
   Order,
+  OrderStatus,
+  PaymentState,
   ProviderOrderItem,
   Settlement,
   UserProfile,
@@ -15,6 +19,24 @@ export const API_URL =
 export const USE_MOCKS =
   ((import.meta.env.VITE_USE_MOCKS as string | undefined) ?? 'true').toLowerCase() !== 'false' ||
   API_URL.length === 0
+
+const LAST_ORDER_KEY = 'aguaflow_last_order_id_v2'
+
+export function getLastOrderId(): string | null {
+  try {
+    return localStorage.getItem(LAST_ORDER_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setLastOrderId(orderId: string): void {
+  try {
+    localStorage.setItem(LAST_ORDER_KEY, orderId)
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export class ApiError extends Error {
   status: number
@@ -33,6 +55,209 @@ export interface ApiRequestOptions {
   body?: unknown
   token?: string | null
   user?: UserProfile | null
+}
+
+// ---------- NORMALIZADORES DEFENSIVOS PARA INTEGRACIÓN CON BACKEND REAL ----------
+
+function asNumber(value: unknown, fallback = 0): number {
+  const n = Number(value)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function asString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+function normalizePaymentState(raw: unknown): PaymentState {
+  if (
+    raw === 'pending' ||
+    raw === 'requested' ||
+    raw === 'confirmed' ||
+    raw === 'refunded'
+  ) {
+    return raw
+  }
+  if (raw === 'paid' || raw === 'fondeado' || raw === 'confirmado') return 'confirmed'
+  if (raw === 'solicitado' || raw === 'processing') return 'requested'
+  if (raw === 'devuelto') return 'refunded'
+  return 'pending'
+}
+
+function normalizeOrderStatus(raw: unknown): OrderStatus {
+  const valid: OrderStatus[] = [
+    'draft',
+    'confirmed',
+    'negotiating',
+    'no_offer',
+    'offer_ready',
+    'funding',
+    'funded',
+    'delivering',
+    'completed',
+    'disputed',
+  ]
+  if (typeof raw === 'string' && valid.includes(raw as OrderStatus)) {
+    return raw as OrderStatus
+  }
+  return 'confirmed'
+}
+
+function normalizeMember(raw: unknown, index: number): Member {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return {
+    id: asString(obj.id, `member-${index}`),
+    user_id: asString(obj.user_id ?? obj.clerk_user_id ?? obj.id, `user-${index}`),
+    name: asString(obj.name ?? obj.display_name, `Hogar ${index + 1}`),
+    role: obj.role === 'solicitante' || obj.is_organizer ? 'solicitante' : 'vecino',
+    address: asString(obj.address ?? obj.address_label, 'Dirección confirmada'),
+    liters: asNumber(obj.liters ?? obj.requested_liters, 0),
+    amount_mxn: asNumber(obj.amount_mxn ?? obj.share_mxn ?? obj.amount, 0),
+    accepted: Boolean(obj.accepted ?? obj.has_accepted),
+    accepted_version:
+      obj.accepted_version !== undefined && obj.accepted_version !== null
+        ? asNumber(obj.accepted_version)
+        : null,
+    payment_status: normalizePaymentState(obj.payment_status ?? obj.paid_status),
+    idempotency_key: typeof obj.idempotency_key === 'string' ? obj.idempotency_key : null,
+    tx_hash: typeof obj.tx_hash === 'string' ? obj.tx_hash : null,
+    driver_delivered_liters:
+      obj.driver_delivered_liters !== undefined && obj.driver_delivered_liters !== null
+        ? asNumber(obj.driver_delivered_liters)
+        : obj.delivered_liters !== undefined && obj.delivered_liters !== null
+          ? asNumber(obj.delivered_liters)
+          : null,
+    driver_photo_url:
+      typeof obj.driver_photo_url === 'string'
+        ? obj.driver_photo_url
+        : typeof obj.photo_data_url === 'string'
+          ? obj.photo_data_url
+          : null,
+    driver_notes: typeof obj.driver_notes === 'string' ? obj.driver_notes : null,
+    buyer_confirmed:
+      typeof obj.buyer_confirmed === 'boolean'
+        ? obj.buyer_confirmed
+        : typeof obj.delivery_confirmed === 'boolean'
+          ? obj.delivery_confirmed
+          : null,
+    buyer_received_liters:
+      obj.buyer_received_liters !== undefined && obj.buyer_received_liters !== null
+        ? asNumber(obj.buyer_received_liters)
+        : null,
+    buyer_issue_note:
+      typeof obj.buyer_issue_note === 'string'
+        ? obj.buyer_issue_note
+        : typeof obj.issue_note === 'string'
+          ? obj.issue_note
+          : null,
+  }
+}
+
+function normalizeOffer(raw: unknown): Offer | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  const providerObj = (
+    obj.provider && typeof obj.provider === 'object' ? obj.provider : {}
+  ) as Record<string, unknown>
+
+  return {
+    version: asNumber(obj.version, 1),
+    provider: {
+      id: asString(providerObj.id ?? obj.provider_id, 'prov-1'),
+      name: asString(providerObj.name ?? obj.provider_name, 'Proveedor asignado'),
+      owner_name: asString(providerObj.owner_name, 'Representante autorizado'),
+      wallet_address: asString(
+        providerObj.wallet_address ?? obj.wallet_address,
+        '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+      ),
+    },
+    total_mxn: asNumber(obj.total_mxn ?? obj.total ?? obj.price_mxn, 0),
+    water_mxn: asNumber(obj.water_mxn, Math.max(asNumber(obj.total_mxn ?? obj.total, 0) - 150, 0)),
+    delivery_fee_mxn: asNumber(obj.delivery_fee_mxn, 150),
+    liters_total: asNumber(obj.liters_total ?? obj.liters, 0),
+    schedule: asString(obj.schedule, 'Hoy · 15:00 – 18:00'),
+    provider_accepted: Boolean(obj.provider_accepted),
+    created_at: asString(obj.created_at, new Date().toISOString()),
+  }
+}
+
+function normalizeLogEntry(raw: unknown, index: number): LogEntry {
+  if (typeof raw === 'string') {
+    return {
+      id: `log-${index}`,
+      message: raw,
+      timestamp: '',
+    }
+  }
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return {
+    id: asString(obj.id, `log-${index}`),
+    round: obj.round !== undefined ? asNumber(obj.round) : undefined,
+    provider_name: typeof obj.provider_name === 'string' ? obj.provider_name : undefined,
+    message: asString(obj.message ?? obj.text, 'Actualización de negociación'),
+    price_mxn: obj.price_mxn !== undefined ? asNumber(obj.price_mxn) : undefined,
+    status:
+      obj.status === 'counteroffer' ||
+      obj.status === 'accepted' ||
+      obj.status === 'rejected' ||
+      obj.status === 'info'
+        ? obj.status
+        : undefined,
+    timestamp: asString(obj.timestamp ?? obj.created_at, ''),
+  }
+}
+
+export function normalizeOrder(raw: unknown): Order | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  if (!obj.id && !obj.order_id) return null
+
+  const membersRaw = Array.isArray(obj.members) ? obj.members : []
+  const members = membersRaw.map((m, idx) => normalizeMember(m, idx))
+  const offer = normalizeOffer(obj.offer)
+  const logRaw = Array.isArray(obj.negotiation_log) ? obj.negotiation_log : []
+  const fundingObj = (
+    obj.funding && typeof obj.funding === 'object' ? obj.funding : {}
+  ) as Record<string, unknown>
+
+  const confirmedCalc = members
+    .filter((m) => m.payment_status === 'confirmed')
+    .reduce((sum, m) => sum + m.amount_mxn, 0)
+  const requestedCalc = members
+    .filter((m) => m.payment_status === 'requested')
+    .reduce((sum, m) => sum + m.amount_mxn, 0)
+
+  const funding: FundingSummary = {
+    confirmed: asNumber(fundingObj.confirmed, confirmedCalc),
+    requested: asNumber(fundingObj.requested, requestedCalc),
+    total: asNumber(fundingObj.total, offer?.total_mxn ?? 0),
+  }
+
+  return {
+    id: asString(obj.id ?? obj.order_id),
+    invite_code: asString(obj.invite_code ?? obj.code, 'AGUAFLOW'),
+    organizer_id: asString(obj.organizer_id, members[0]?.user_id ?? 'organizer'),
+    organizer_name: asString(obj.organizer_name, members[0]?.name ?? 'Organizadora'),
+    raw_text: asString(obj.raw_text ?? obj.text, ''),
+    liters: asNumber(
+      obj.liters,
+      members.reduce((sum, m) => sum + m.liters, 0),
+    ),
+    zone: asString(obj.zone, 'Col. Del Valle'),
+    schedule: asString(obj.schedule, 'Hoy · 15:00 – 18:00'),
+    max_budget: asNumber(obj.max_budget, 1000),
+    status: normalizeOrderStatus(obj.status),
+    members,
+    offer,
+    negotiation_log: logRaw.map((entry, idx) => normalizeLogEntry(entry, idx)),
+    funding,
+    created_at: asString(obj.created_at, new Date().toISOString()),
+  }
+}
+
+export function isOrderLike(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false
+  const obj = raw as Record<string, unknown>
+  return Boolean((obj.id || obj.order_id) && Array.isArray(obj.members))
 }
 
 // ---------- MOCK STORE PERSISTENTE EN LOCALSTORAGE ----------
@@ -168,6 +393,7 @@ function writeMockDb(db: Record<string, Order>): void {
 
 export function resetMockDb(): void {
   writeMockDb(createSeedOrders())
+  setLastOrderId('ord-demo-1')
 }
 
 function parsePromptToFields(text: string): {
@@ -213,6 +439,12 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
   const user = opts.user ?? null
   const db = readMockDb()
 
+  // GET /api/orders -> lista de pedidos para navegación inteligente
+  if (method === 'GET' && path === '/api/orders') {
+    const list = Object.values(db).sort((a, b) => b.created_at.localeCompare(a.created_at))
+    return list as T
+  }
+
   // POST /api/orders -> crear pedido desde chat del agente (S01)
   if (method === 'POST' && path === '/api/orders') {
     const text = String(body.text ?? '')
@@ -240,7 +472,7 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
           user_id: organizerId,
           name: organizerName,
           role: 'solicitante',
-          address: `Casa #1, ${parsed.zone}`,
+          address: `Calle Sauces #42, ${parsed.zone}`,
           liters: initialMemberLiters,
           amount_mxn: 0,
           accepted: false,
@@ -264,11 +496,12 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
 
     db[id] = created
     writeMockDb(db)
+    setLastOrderId(id)
     return created as T
   }
 
-  // GET /api/orders/join/:code (preview de invitación sin crear deuda V01/V08)
-  const invitePreviewMatch = path.match(/^\/api\/orders\/invite\/([^/]+)$/)
+  // GET /api/orders/invite/:code o /api/orders/join/:code
+  const invitePreviewMatch = path.match(/^\/api\/orders\/(?:invite|join)\/([^/]+)$/)
   if (method === 'GET' && invitePreviewMatch) {
     const code = decodeURIComponent(invitePreviewMatch[1]).toUpperCase()
     const order = Object.values(db).find((o) => o.invite_code.toUpperCase() === code)
@@ -278,7 +511,7 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
 
   // POST /api/orders/join (V02: vecina se une indicando sus litros)
   if (method === 'POST' && path === '/api/orders/join') {
-    const code = String(body.invite_code ?? '').toUpperCase()
+    const code = String(body.invite_code ?? body.code ?? '').toUpperCase()
     const liters = Math.max(500, Number(body.liters ?? 2500))
     const address = String(body.address ?? 'Casa contigua #44, Col. Del Valle')
     const order = Object.values(db).find((o) => o.invite_code.toUpperCase() === code)
@@ -319,7 +552,6 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
       ]
     }
 
-    // Si ya había oferta, incrementa versión para forzar re-aceptación (409 si alguien intenta versión vieja)
     const nextOffer = order.offer
       ? {
           ...order.offer,
@@ -341,6 +573,7 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
 
     db[order.id] = updated
     writeMockDb(db)
+    setLastOrderId(order.id)
     return updated as T
   }
 
@@ -429,6 +662,7 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
     if (!order) throw new ApiError(404, 'Pedido no encontrado.')
 
     const nextLiters = body.liters !== undefined ? Number(body.liters) : order.liters
+    const nextMyLiters = body.my_liters !== undefined ? Number(body.my_liters) : null
     const nextZone = body.zone !== undefined ? String(body.zone) : order.zone
     const nextSchedule = body.schedule !== undefined ? String(body.schedule) : order.schedule
     const nextMaxBudget =
@@ -438,7 +672,12 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
       order.members.length === 1
         ? order.members.map((m) => ({
             ...m,
-            liters: nextLiters >= 4000 ? Math.round(nextLiters / 2) : nextLiters,
+            liters:
+              nextMyLiters && nextMyLiters > 0
+                ? nextMyLiters
+                : nextLiters >= 4000
+                  ? Math.round(nextLiters / 2)
+                  : nextLiters,
             address: `Calle Sauces #42, ${nextZone}`,
           }))
         : order.members
@@ -454,6 +693,7 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
     })
     db[id] = updated
     writeMockDb(db)
+    setLastOrderId(id)
     return updated as T
   }
 
@@ -599,13 +839,11 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
       (body.tx_hash ? String(body.tx_hash) : null) ??
       `0xsim_${idempotencyKey.replace(/-/g, '').slice(0, 16)}`
 
-    // Idempotencia: si ya pagó con la misma llave o ya está confirmado, regresar sin duplicar
     if (member.payment_status === 'confirmed') {
       return order as T
     }
 
-    // Simular pequeña latencia de confirmación
-    await new Promise((r) => setTimeout(r, 500))
+    await new Promise((r) => setTimeout(r, 550))
 
     const updated = recalculateOrder({
       ...order,
@@ -715,8 +953,9 @@ async function mockApi<T>(path: string, opts: ApiRequestOptions): Promise<T> {
 }
 
 /**
- * Cliente HTTP unificado. Usa mocks cuando VITE_USE_MOCKS=true;
- * cuando VITE_USE_MOCKS=false envía fetch real a VITE_API_URL con Authorization: Bearer.
+ * Cliente HTTP unificado.
+ * - VITE_USE_MOCKS=true -> usa mocks locales persistentes.
+ * - VITE_USE_MOCKS=false -> conecta a VITE_API_URL con Authorization: Bearer <Clerk token>.
  */
 export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promise<T> {
   if (USE_MOCKS) {
@@ -729,6 +968,12 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
   if (opts.token) {
     headers.Authorization = `Bearer ${opts.token}`
   }
+  if (opts.user?.role) {
+    headers['X-User-Role'] = opts.user.role
+  }
+  if (opts.user?.name) {
+    headers['X-User-Name'] = opts.user.name
+  }
 
   const response = await fetch(`${API_URL}${path}`, {
     method: opts.method ?? 'GET',
@@ -739,19 +984,30 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
   if (!response.ok) {
     let detail = `Error ${response.status}`
     try {
-      const errJson = (await response.json()) as { detail?: string; message?: string }
-      detail = errJson.detail ?? errJson.message ?? detail
+      const errJson = (await response.json()) as { detail?: string; message?: string; error?: string }
+      detail = errJson.detail ?? errJson.message ?? errJson.error ?? detail
     } catch {
       // ignore json parse errors
     }
     throw new ApiError(response.status, detail)
   }
 
-  return (await response.json()) as T
+  const data = (await response.json()) as unknown
+
+  // Si la respuesta parece un Order, normalizar defensivamente para tolerar diferencias menores del backend
+  if (isOrderLike(data)) {
+    const normalized = normalizeOrder(data)
+    if (normalized) {
+      setLastOrderId(normalized.id)
+      return normalized as T
+    }
+  }
+
+  return data as T
 }
 
 /**
- * Hook que inyecta automáticamente el token de Clerk (useAuth().getToken())
+ * Hook que inyecta automáticamente useAuth().getToken() de Clerk
  * en cada llamada a api(path, opts).
  */
 export function useApi() {

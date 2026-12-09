@@ -1,10 +1,16 @@
 import type { ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Layout } from './components/Layout'
 import { AppAuthProvider } from './context/AuthContext'
-import { getHomePathForRole, useAppAuth } from './context/authState'
+import {
+  getHomePathForRole,
+  savePendingRedirect,
+  useAppAuth,
+} from './context/authState'
 import { JoinOrderPage } from './pages/JoinOrderPage'
 import { LoginPage } from './pages/LoginPage'
+import { NeighborHomePage } from './pages/NeighborHomePage'
 import { NewOrderPage } from './pages/NewOrderPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
@@ -13,6 +19,7 @@ import { ProviderOrdersPage } from './pages/ProviderOrdersPage'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, hasCompletedOnboarding } = useAppAuth()
+  const location = useLocation()
 
   if (!isLoaded) {
     return (
@@ -23,10 +30,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (!isSignedIn) {
+    savePendingRedirect(`${location.pathname}${location.search}`)
     return <Navigate to="/login" replace />
   }
 
   if (!hasCompletedOnboarding) {
+    savePendingRedirect(`${location.pathname}${location.search}`)
     return <Navigate to="/onboarding" replace />
   }
 
@@ -41,30 +50,33 @@ function RoleHomeRedirect() {
 
 export default function App() {
   return (
-    <AppAuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/onboarding" element={<OnboardingPage />} />
+    <ErrorBoundary>
+      <AppAuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
 
-          <Route
-            element={
-              <RequireAuth>
-                <Layout />
-              </RequireAuth>
-            }
-          >
-            <Route path="/" element={<RoleHomeRedirect />} />
-            <Route path="/pedido/nuevo" element={<NewOrderPage />} />
-            <Route path="/pedido/:id" element={<OrderDetailPage />} />
-            <Route path="/unirse/:code" element={<JoinOrderPage />} />
-            <Route path="/proveedor" element={<ProviderOrdersPage />} />
-            <Route path="/proveedor/pedido/:id" element={<ProviderDeliveryPage />} />
-          </Route>
+            <Route
+              element={
+                <RequireAuth>
+                  <Layout />
+                </RequireAuth>
+              }
+            >
+              <Route path="/" element={<RoleHomeRedirect />} />
+              <Route path="/pedido/nuevo" element={<NewOrderPage />} />
+              <Route path="/pedido/:id" element={<OrderDetailPage />} />
+              <Route path="/unirse" element={<NeighborHomePage />} />
+              <Route path="/unirse/:code" element={<JoinOrderPage />} />
+              <Route path="/proveedor" element={<ProviderOrdersPage />} />
+              <Route path="/proveedor/pedido/:id" element={<ProviderDeliveryPage />} />
+            </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AppAuthProvider>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AppAuthProvider>
+    </ErrorBoundary>
   )
 }

@@ -1,7 +1,11 @@
 import { CheckCircle2, Droplets, Truck, UserCheck, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getHomePathForRole, useAppAuth } from '../context/authState'
+import {
+  consumePendingRedirect,
+  getHomePathForRole,
+  useAppAuth,
+} from '../context/authState'
 import type { UserRole } from '../types'
 
 const ROLES: Array<{
@@ -40,7 +44,8 @@ export function OnboardingPage() {
     setSaving(true)
     try {
       await selectRole(selected)
-      navigate(getHomePathForRole(selected))
+      const pending = consumePendingRedirect()
+      navigate(pending ?? getHomePathForRole(selected))
     } finally {
       setSaving(false)
     }
@@ -72,7 +77,7 @@ export function OnboardingPage() {
                 onClick={() => setSelected(item.role)}
                 className={`rounded-2xl border p-4 text-left transition ${
                   active
-                    ? 'border-sky-600 bg-white ring-2 ring-sky-500/20'
+                    ? 'border-sky-600 bg-white ring-2 ring-sky-500/20 shadow-sm'
                     : 'border-slate-200 bg-white hover:border-slate-300'
                 }`}
               >
@@ -92,7 +97,7 @@ export function OnboardingPage() {
             type="button"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="rounded-xl bg-sky-600 px-8 py-3 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+            className="rounded-xl bg-sky-600 px-8 py-3 text-sm font-bold text-white shadow-sm hover:bg-sky-700 disabled:opacity-50"
           >
             {saving ? 'Guardando...' : 'Continuar'}
           </button>

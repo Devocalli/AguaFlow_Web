@@ -6,6 +6,30 @@ export const CLERK_PUBLISHABLE_KEY =
 
 export const IS_CLERK_ENABLED = CLERK_PUBLISHABLE_KEY.length > 0
 
+const PENDING_REDIRECT_KEY = 'aguaflow_pending_redirect_v2'
+
+export function savePendingRedirect(path: string): void {
+  if (!path || path === '/login' || path === '/onboarding' || path === '/') return
+  try {
+    sessionStorage.setItem(PENDING_REDIRECT_KEY, path)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function consumePendingRedirect(): string | null {
+  try {
+    const target = sessionStorage.getItem(PENDING_REDIRECT_KEY)
+    if (target) {
+      sessionStorage.removeItem(PENDING_REDIRECT_KEY)
+      return target
+    }
+  } catch {
+    // ignore
+  }
+  return null
+}
+
 export const DEMO_USERS: Record<UserRole, UserProfile> = {
   solicitante: {
     id: 'user-lupita',
@@ -54,7 +78,7 @@ export function getHomePathForRole(role: UserRole): string {
     case 'solicitante':
       return '/pedido/nuevo'
     case 'vecino':
-      return '/pedido/ord-demo-1'
+      return '/unirse'
     case 'proveedor':
       return '/proveedor'
   }
