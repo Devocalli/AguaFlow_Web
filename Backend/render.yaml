@@ -35,6 +35,10 @@ services:
       # cuando Clerk funcione: con 1 cualquiera puede suplantar a otro usuario.
       - key: ALLOW_DEV_AUTH
         value: "1"
+      # Demo con Clerk: la cuenta de proveedor puede tomar una pipa sembrada
+      # (claim_provider_id en /api/me/role). Apagar fuera de la demo.
+      - key: DEMO_CLAIM_PROVIDERS
+        value: "1"
       # simulated | tangem | mixed (mixed: sin tx_hash se simula el pago)
       - key: PAYMENT_MODE
         value: mixed

@@ -16,6 +16,7 @@ import { ApiError, useApi } from '../api'
 import { OfertaCard } from '../components/OfertaCard'
 import { StatusBadge } from '../components/StatusBadge'
 import { TablaReparto } from '../components/TablaReparto'
+import { TangemPayButton } from '../components/TangemPayButton'
 import { useAppAuth } from '../context/authState'
 import { useOrder } from '../hooks/useOrder'
 import type { Order, Settlement } from '../types'
@@ -31,6 +32,7 @@ const STATUS_LABEL: Record<Order['status'], string> = {
   delivering: 'En entrega',
   completed: 'Completado',
   disputed: 'Con reporte',
+  cancelled: 'Cancelado',
 }
 
 export function OrderDetailPage() {
@@ -138,7 +140,7 @@ export function OrderDetailPage() {
     }
   }
 
-  async function handlePayMyShare() {
+  async function handlePayMyShare(txHash?: string) {
     if (!order?.offer || !myMember || payingPhase !== 'idle') return
     if (myMember.payment_status === 'confirmed') return
 
@@ -156,11 +158,12 @@ export function OrderDetailPage() {
         method: 'POST',
         body: {
           idempotency_key: idempotencyRef.current.uuid,
+          tx_hash: txHash,
         },
       })
       setOrder(updated)
       setPayingPhase('confirmed')
-      showToast('ok', 'Aporte confirmado (pago simulado idempotente).')
+      showToast('ok', txHash ? 'Aporte enviado con Tangem y registrado.' : 'Aporte confirmado (pago simulado idempotente).')
     } catch (err) {
       setPayingPhase('idle')
       showToast('warn', err instanceof Error ? err.message : 'Error al procesar el pago.')
@@ -196,7 +199,7 @@ export function OrderDetailPage() {
 
   if (loading && !order) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+      <div className="rounded-2xl border border-line bg-surface-raised p-8 text-center text-sm text-ink-subtle">
         Cargando pedido...
       </div>
     )
@@ -204,7 +207,7 @@ export function OrderDetailPage() {
 
   if (error || !order) {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-900">
+      <div className="rounded-2xl border border-error/30 bg-error/10 p-6 text-sm text-error">
         {error ?? 'Pedido no encontrado.'}
       </div>
     )
@@ -238,10 +241,10 @@ export function OrderDetailPage() {
         <div
           className={`rounded-xl border px-4 py-3 text-xs font-bold ${
             toast.tone === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-aceptado/30 bg-aceptado/10 text-aceptado'
               : toast.tone === 'warn'
-                ? 'border-amber-300 bg-amber-50 text-amber-950'
-                : 'border-sky-200 bg-sky-50 text-sky-900'
+                ? 'border-ambar-500/50 bg-ambar-50 text-ink'
+                : 'border-turquesa-400/40 bg-turquesa-100 text-ink'
           }`}
         >
           {toast.text}
@@ -252,7 +255,7 @@ export function OrderDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-extrabold text-slate-900">{order.zone}</h1>
+            <h1 className="titulo-xl text-ink">{order.zone}</h1>
             <StatusBadge
               tone={
                 order.status === 'funded' || order.status === 'completed'
@@ -265,19 +268,20 @@ export function OrderDetailPage() {
               {STATUS_LABEL[order.status]}
             </StatusBadge>
           </div>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-ink-muted">
             Organiza: <strong>{order.organizer_name}</strong> · {order.schedule} · Máximo total:{' '}
             <strong>${order.max_budget.toLocaleString('es-MX')} MXN</strong> · Sincronización
             automática cada 3 s
           </p>
         </div>
 
-        {isOrganizer && (
+        {isOrganizer &&
+          ['draft', 'confirmed', 'no_offer', 'offer_ready'].includes(order.status) && (
           <button
             type="button"
             disabled={negotiating}
             onClick={() => void handleNegotiate()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-sky-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-turquesa-600 px-4 py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-turquesa-700 active:bg-turquesa-800 disabled:opacity-50"
           >
             <Search className="h-4 w-4" />
             {negotiating
@@ -290,16 +294,16 @@ export function OrderDetailPage() {
       </div>
 
       {/* Tarjeta Invita a tus vecinos */}
-      <section className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
+      <section className="rounded-2xl border border-turquesa-400/40 bg-turquesa-100/70 p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5">
-            <Link2 className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+            <Link2 className="mt-0.5 h-5 w-5 shrink-0 text-turquesa-700" />
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Invita a tus vecinos</h2>
-              <p className="text-xs text-slate-600">
+              <h2 className="titulo-md text-ink">Invita a tus vecinos</h2>
+              <p className="text-xs text-ink-muted">
                 Comparte este link para que reserven sus propios litros y el reparto se calcule solo:
               </p>
-              <p className="mt-1 break-all rounded-lg bg-white px-2.5 py-1 font-mono text-xs text-sky-800 ring-1 ring-sky-200">
+              <p className="mt-1 break-all rounded-lg bg-surface-raised px-2.5 py-1 font-mono text-xs text-turquesa-800 ring-1 ring-turquesa-400/40">
                 {inviteUrl}
               </p>
             </div>
@@ -307,7 +311,7 @@ export function OrderDetailPage() {
           <button
             type="button"
             onClick={() => void handleCopyInvite()}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-turquesa-600 px-4 py-2 text-xs font-bold text-white hover:bg-turquesa-700 active:bg-turquesa-800"
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             {copied ? 'Copiado' : 'Copiar link'}
@@ -326,26 +330,26 @@ export function OrderDetailPage() {
 
       {/* Log de negociación del agente + Estado no_offer */}
       {order.negotiation_log.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <section className="rounded-2xl border border-line bg-surface-raised p-4 shadow-2xs">
           <div className="mb-3 flex items-center gap-2">
-            <Bot className="h-4 w-4 text-sky-600" />
-            <h2 className="text-sm font-bold text-slate-900">Negociación del agente</h2>
+            <Bot className="h-4 w-4 text-turquesa-600" />
+            <h2 className="titulo-md text-ink">Negociación del agente</h2>
           </div>
           <div className="space-y-2">
             {order.negotiation_log.map((entry) => (
               <div
                 key={entry.id}
-                className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800"
+                className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-ink"
               >
                 <p>{entry.message}</p>
-                <span className="mt-1 block text-[10px] text-slate-400">{entry.timestamp}</span>
+                <span className="mt-1 block nota text-ink-subtle">{entry.timestamp}</span>
               </div>
             ))}
           </div>
 
           {order.status === 'no_offer' && (
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-900">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-semibold text-error">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-error" />
               <span>Nadie aceptó tus condiciones, no se cobró nada.</span>
             </div>
           )}
@@ -361,31 +365,31 @@ export function OrderDetailPage() {
             myLiters={myMember?.liters ?? null}
           />
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <div className="rounded-2xl border border-line bg-surface-raised p-4 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">Aceptación y fondeo del grupo</h2>
-              <span className="text-xs font-bold text-slate-700">
+              <h2 className="titulo-md text-ink">Aceptación y fondeo del grupo</h2>
+              <span className="text-xs font-bold text-ink-muted">
                 ${order.funding.confirmed.toLocaleString('es-MX')} / $
                 {order.funding.total.toLocaleString('es-MX')} MXN ({fundingPercent}%)
               </span>
             </div>
 
-            <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-surface-sunken">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
-                  fundingPercent >= 100 ? 'bg-emerald-500' : 'bg-sky-600'
+                  fundingPercent >= 100 ? 'bg-aceptado' : 'bg-azul-cielo-400'
                 }`}
                 style={{ width: `${fundingPercent}%` }}
               />
             </div>
-            <p className="mt-1.5 text-xs text-slate-500">
+            <p className="mt-1.5 text-xs text-ink-subtle">
               {fundingPercent >= 100
                 ? 'Fondeado al 100%: el proveedor ya puede salir a entregar.'
                 : 'La pipa sale cuando el grupo complete el fondeo.'}
             </p>
 
             {myMember && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
                 <button
                   type="button"
                   disabled={
@@ -393,7 +397,7 @@ export function OrderDetailPage() {
                     (myMember.accepted && myMember.accepted_version === order.offer.version)
                   }
                   onClick={() => void handleAcceptMyShare()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-aceptado px-4 py-2.5 text-xs font-bold text-white hover:bg-aceptado/90 disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   {myMember.accepted && myMember.accepted_version === order.offer.version
@@ -405,7 +409,7 @@ export function OrderDetailPage() {
                   type="button"
                   disabled={!canPayNow || payingPhase !== 'idle'}
                   onClick={() => void handlePayMyShare()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-turquesa-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-turquesa-700 active:bg-turquesa-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <CreditCard className="h-4 w-4" />
                   {effectivePayStatus === 'confirmed'
@@ -415,13 +419,23 @@ export function OrderDetailPage() {
                       : `Pagar mi parte ($${myMember.amount_mxn.toLocaleString('es-MX')})`}
                 </button>
 
+                {canPayNow && payingPhase === 'idle' && (
+                  <div className="w-full sm:w-64">
+                    <TangemPayButton
+                      to={order.offer.provider.wallet_address || null}
+                      amountMxn={myMember.amount_mxn}
+                      onTxHash={(hash) => handlePayMyShare(hash)}
+                    />
+                  </div>
+                )}
+
                 {!order.offer.provider_accepted && (
-                  <span className="text-xs text-amber-700">
+                  <span className="text-xs text-pendiente">
                     Falta que el proveedor acepte en /proveedor para habilitar el pago.
                   </span>
                 )}
                 {order.offer.provider_accepted && !allMembersAccepted && (
-                  <span className="text-xs text-amber-700">
+                  <span className="text-xs text-pendiente">
                     Todos los hogares deben aceptar la versión v{order.offer.version} antes de pagar.
                   </span>
                 )}
@@ -433,13 +447,13 @@ export function OrderDetailPage() {
 
       {/* Paso 4: Confirmar entrega o reportar problema para mi hogar */}
       {myMember && (order.status === 'funded' || order.status === 'delivering' || order.status === 'completed' || order.status === 'disputed') && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <section className="rounded-2xl border border-line bg-surface-raised p-4 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="titulo-md text-ink">
                 Entrega en mi hogar · {myMember.name}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-subtle">
                 Acordados: {myMember.liters.toLocaleString('es-MX')} L
                 {myMember.driver_delivered_liters !== null &&
                   ` · Repartidor registró: ${myMember.driver_delivered_liters.toLocaleString('es-MX')} L`}
@@ -455,13 +469,13 @@ export function OrderDetailPage() {
 
           {myMember.driver_photo_url && (
             <div className="mt-3">
-              <p className="text-[11px] font-semibold text-slate-500">
+              <p className="nota font-semibold text-ink-subtle">
                 Evidencia subida por repartidor:
               </p>
               <img
                 src={myMember.driver_photo_url}
                 alt="Evidencia de entrega"
-                className="mt-1.5 max-h-48 rounded-xl border border-slate-200 object-cover"
+                className="mt-1.5 max-h-48 rounded-xl border border-line object-cover"
               />
             </div>
           )}
@@ -473,7 +487,7 @@ export function OrderDetailPage() {
                   type="button"
                   disabled={confirmingDelivery}
                   onClick={() => void handleConfirmDelivery(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-aceptado px-4 py-2.5 text-xs font-bold text-white hover:bg-aceptado/90 disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   Recibí bien ({myMember.liters.toLocaleString('es-MX')} L)
@@ -482,7 +496,7 @@ export function OrderDetailPage() {
                 <button
                   type="button"
                   onClick={() => setShowIssueForm((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-error/30 bg-surface-raised px-4 py-2.5 text-xs font-bold text-error hover:bg-error/10"
                 >
                   <AlertTriangle className="h-4 w-4" />
                   Reportar problema
@@ -490,10 +504,10 @@ export function OrderDetailPage() {
               </div>
 
               {showIssueForm && (
-                <div className="space-y-2.5 rounded-xl border border-rose-200 bg-rose-50/60 p-3.5 text-xs">
+                <div className="space-y-2.5 rounded-xl border border-error/30 bg-error/10 p-3.5 text-xs">
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
-                      <label className="block font-semibold text-slate-700">
+                      <label className="block font-semibold text-ink-muted">
                         Litros realmente recibidos
                       </label>
                       <input
@@ -502,11 +516,11 @@ export function OrderDetailPage() {
                         max={myMember.liters}
                         value={receivedLiters}
                         onChange={(e) => setReceivedLitersInput(Number(e.target.value) || 0)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold"
+                        className="mt-1 w-full rounded-lg border border-line-strong bg-surface-raised px-2.5 py-1.5 font-bold"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-700">
+                      <label className="block font-semibold text-ink-muted">
                         Nota del problema
                       </label>
                       <input
@@ -514,7 +528,7 @@ export function OrderDetailPage() {
                         value={issueNote}
                         onChange={(e) => setIssueNote(e.target.value)}
                         placeholder="Ej. Faltaron 500 L en mi cisterna..."
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        className="mt-1 w-full rounded-lg border border-line-strong bg-surface-raised px-2.5 py-1.5"
                       />
                     </div>
                   </div>
@@ -522,7 +536,7 @@ export function OrderDetailPage() {
                     type="button"
                     disabled={confirmingDelivery}
                     onClick={() => void handleConfirmDelivery(false)}
-                    className="rounded-lg bg-rose-600 px-4 py-2 font-bold text-white hover:bg-rose-700"
+                    className="rounded-lg bg-error px-4 py-2 font-bold text-white hover:bg-error/90"
                   >
                     Enviar reporte de problema
                   </button>
@@ -532,7 +546,7 @@ export function OrderDetailPage() {
           )}
 
           {myMember.buyer_issue_note && (
-            <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-900">
+            <p className="mt-3 rounded-xl bg-error/10 p-3 text-xs text-error">
               <strong>Tu reporte:</strong> {myMember.buyer_received_liters?.toLocaleString('es-MX')}{' '}
               L recibidos — “{myMember.buyer_issue_note}”
             </p>
@@ -542,11 +556,11 @@ export function OrderDetailPage() {
 
       {/* Paso 4: Liquidación de mi parte */}
       {settlement && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <section className="rounded-2xl border border-line bg-surface-raised p-4 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Receipt className="h-4 w-4 text-sky-600" />
-              <h2 className="text-sm font-bold text-slate-900">
+              <Receipt className="h-4 w-4 text-turquesa-600" />
+              <h2 className="titulo-md text-ink">
                 Liquidación de mi parte ({settlement.member_name})
               </h2>
             </div>
@@ -554,27 +568,27 @@ export function OrderDetailPage() {
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[11px] text-slate-500">Pagado</p>
-              <p className="mt-0.5 text-lg font-extrabold text-slate-900">
+            <div className="rounded-xl bg-surface p-3">
+              <p className="nota text-ink-subtle">Pagado</p>
+              <p className="mt-0.5 cifra-lg text-ink">
                 ${settlement.paid.toLocaleString('es-MX')}
               </p>
             </div>
-            <div className="rounded-xl bg-emerald-50 p-3">
-              <p className="text-[11px] text-emerald-700">Liberado</p>
-              <p className="mt-0.5 text-lg font-extrabold text-emerald-900">
+            <div className="rounded-xl bg-aceptado/10 p-3">
+              <p className="nota text-aceptado">Liberado</p>
+              <p className="mt-0.5 cifra-lg text-aceptado">
                 ${settlement.released.toLocaleString('es-MX')}
               </p>
             </div>
-            <div className="rounded-xl bg-amber-50 p-3">
-              <p className="text-[11px] text-amber-800">Retenido</p>
-              <p className="mt-0.5 text-lg font-extrabold text-amber-950">
+            <div className="rounded-xl bg-ambar-50 p-3">
+              <p className="nota text-pendiente">Retenido</p>
+              <p className="mt-0.5 cifra-lg text-ink">
                 ${settlement.held.toLocaleString('es-MX')}
               </p>
             </div>
-            <div className="rounded-xl bg-indigo-50 p-3">
-              <p className="text-[11px] text-indigo-700">Devuelto</p>
-              <p className="mt-0.5 text-lg font-extrabold text-indigo-950">
+            <div className="rounded-xl bg-azul-cielo-100 p-3">
+              <p className="nota text-en-entrega">Devuelto</p>
+              <p className="mt-0.5 cifra-lg text-ink">
                 ${settlement.refunded.toLocaleString('es-MX')}
               </p>
             </div>

@@ -126,7 +126,17 @@ def create_app():
                 existing = conn.execute(
                     "SELECT * FROM providers WHERE clerk_user_id = %s", (g.user_id,)
                 ).fetchone()
-                if existing:
+                claim_id = body.get("claim_provider_id")
+                if not existing and claim_id and os.environ.get("DEMO_CLAIM_PROVIDERS") == "1":
+                    # Demo con Clerk: la cuenta de proveedor se queda con una pipa
+                    # sembrada (p. ej. Pipas Don Beto) para recibir sus pedidos.
+                    existing = conn.execute(
+                        "UPDATE providers SET clerk_user_id = %s WHERE id = %s RETURNING *",
+                        (g.user_id, int(claim_id)),
+                    ).fetchone()
+                if existing and not body.get("provider"):
+                    provider = existing
+                elif existing:
                     provider = conn.execute(
                         """UPDATE providers SET
                                name = COALESCE(%s, name), zone = COALESCE(%s, zone),

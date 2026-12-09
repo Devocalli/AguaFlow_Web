@@ -6,6 +6,11 @@ export const CLERK_PUBLISHABLE_KEY =
 
 export const IS_CLERK_ENABLED = CLERK_PUBLISHABLE_KEY.length > 0
 
+// Igual que USE_MOCKS de api.ts (se repite para no crear un import circular).
+const USING_MOCKS =
+  ((import.meta.env.VITE_USE_MOCKS as string | undefined) ?? 'true').toLowerCase() !== 'false' ||
+  ((import.meta.env.VITE_API_URL as string | undefined) ?? '').trim().length === 0
+
 export const DEMO_USERS: Record<UserRole, UserProfile> = {
   solicitante: {
     id: 'user-lupita',
@@ -21,7 +26,7 @@ export const DEMO_USERS: Record<UserRole, UserProfile> = {
   },
   proveedor: {
     id: 'user-proveedor',
-    name: 'Pipas del Valle (Don Carlos)',
+    name: 'Pipas Don Beto',
     email: 'carlos@pipasdelvalle.demo',
     role: 'proveedor',
   },
@@ -54,7 +59,7 @@ export function getHomePathForRole(role: UserRole): string {
     case 'solicitante':
       return '/pedido/nuevo'
     case 'vecino':
-      return '/pedido/ord-demo-1'
+      return USING_MOCKS ? '/pedido/ord-demo-1' : '/mis-pedidos'
     case 'proveedor':
       return '/proveedor'
   }

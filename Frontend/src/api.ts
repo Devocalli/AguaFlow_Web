@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { BackendError, backendApi } from './backend'
 import { useAppAuth } from './context/authState'
 import type {
   LogEntry,
@@ -723,31 +724,20 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
     return mockApi<T>(path, opts)
   }
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+  // API real de José: src/backend.ts traduce rutas, cuerpos y respuestas.
+  try {
+    return await backendApi<T>(
+      API_URL,
+      path,
+      opts.method ?? 'GET',
+      (opts.body ?? {}) as Record<string, unknown>,
+      opts.token ?? null,
+      opts.user ?? null,
+    )
+  } catch (err) {
+    if (err instanceof BackendError) throw new ApiError(err.status, err.detail)
+    throw new ApiError(0, 'No hay conexión con el servidor. Intenta de nuevo.')
   }
-  if (opts.token) {
-    headers.Authorization = `Bearer ${opts.token}`
-  }
-
-  const response = await fetch(`${API_URL}${path}`, {
-    method: opts.method ?? 'GET',
-    headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-  })
-
-  if (!response.ok) {
-    let detail = `Error ${response.status}`
-    try {
-      const errJson = (await response.json()) as { detail?: string; message?: string }
-      detail = errJson.detail ?? errJson.message ?? detail
-    } catch {
-      // ignore json parse errors
-    }
-    throw new ApiError(response.status, detail)
-  }
-
-  return (await response.json()) as T
 }
 
 /**

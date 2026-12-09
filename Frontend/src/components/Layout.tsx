@@ -7,6 +7,7 @@ import {
   Truck,
   Users,
 } from 'lucide-react'
+import { Logo } from './Logo'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { resetMockDb, USE_MOCKS } from '../api'
 import { getHomePathForRole, useAppAuth } from '../context/authState'
@@ -23,17 +24,21 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/pedido/nuevo', label: 'Nuevo pedido', icon: PlusCircle, roles: ['solicitante'] },
   {
-    to: '/pedido/ord-demo-1',
-    label: 'Pedido activo',
+    to: USE_MOCKS ? '/pedido/ord-demo-1' : '/mis-pedidos',
+    label: USE_MOCKS ? 'Pedido activo' : 'Mis pedidos',
     icon: Users,
     roles: ['solicitante', 'vecino'],
   },
-  {
-    to: '/unirse/SAUCES5000',
-    label: 'Unirme (link)',
-    icon: Droplets,
-    roles: ['vecino'],
-  },
+  ...(USE_MOCKS
+    ? [
+        {
+          to: '/unirse/SAUCES5000',
+          label: 'Unirme (link)',
+          icon: Droplets,
+          roles: ['vecino'] as UserRole[],
+        },
+      ]
+    : []),
   { to: '/proveedor', label: 'Pedidos proveedor', icon: Truck, roles: ['proveedor'] },
 ]
 
@@ -61,14 +66,12 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16 md:pb-8">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div className="min-h-screen bg-surface pb-16 md:pb-8">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface-raised/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-600 text-white">
-              <Droplets className="h-4 w-4" />
-            </div>
-            <span className="text-base font-extrabold tracking-tight text-slate-900">
+            <Logo size={32} />
+            <span className="titulo-md text-ink">
               AguaFlow
             </span>
             <StatusBadge tone={USE_MOCKS ? 'amber' : 'emerald'}>
@@ -77,7 +80,7 @@ export function Layout() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 md:flex">
+            <div className="hidden items-center gap-1 rounded-xl border border-line bg-surface-sunken p-1 md:flex">
               {(['solicitante', 'vecino', 'proveedor'] as const).map((r) => (
                 <button
                   key={r}
@@ -85,8 +88,8 @@ export function Layout() {
                   onClick={() => void handleSwitchRole(r)}
                   className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                     user.role === r
-                      ? 'bg-white text-sky-700 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-surface-raised text-turquesa-700 shadow-2xs'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   {r === 'solicitante'
@@ -103,7 +106,7 @@ export function Layout() {
                 type="button"
                 onClick={handleResetDemo}
                 title="Reiniciar datos mock"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-raised px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Reiniciar</span>
@@ -116,7 +119,7 @@ export function Layout() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-raised px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Salir</span>
@@ -126,7 +129,7 @@ export function Layout() {
         </div>
 
         {/* Navegación principal */}
-        <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-2">
+        <div className="border-t border-line bg-surface/80 px-4 py-2">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
             <nav className="flex flex-wrap items-center gap-1.5">
               {visibleNav.map((item) => {
@@ -138,8 +141,8 @@ export function Layout() {
                     className={({ isActive }) =>
                       `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                         isActive
-                          ? 'bg-sky-600 text-white'
-                          : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100'
+                          ? 'bg-turquesa-600 text-white'
+                          : 'bg-surface-raised text-ink-muted ring-1 ring-line hover:bg-surface-sunken'
                       }`
                     }
                   >
@@ -158,8 +161,8 @@ export function Layout() {
                   onClick={() => void handleSwitchRole(r)}
                   className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
                     user.role === r
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                      ? 'bg-turquesa-600 text-white'
+                      : 'bg-surface-raised text-ink-muted ring-1 ring-line'
                   }`}
                 >
                   {r === 'solicitante' ? 'Lupita' : r === 'vecino' ? 'Ariana' : 'Prov.'}

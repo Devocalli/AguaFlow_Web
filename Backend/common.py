@@ -100,11 +100,13 @@ def serialize_order(conn, order_id: int, household_id: int | None = None) -> dic
     offer = None
     if o["provider_id"] is not None:
         p = conn.execute(
-            "SELECT id, name, wallet_address FROM providers WHERE id = %s", (o["provider_id"],)
+            "SELECT id, name, wallet_address, fixed_fee FROM providers WHERE id = %s", (o["provider_id"],)
         ).fetchone()
         offer = {
             "provider": {"id": p["id"], "name": p["name"], "wallet_address": p["wallet_address"]},
             "total": num(o["total_price"]),
+            # Cargo fijo de traslado de la pipa (incluido en total): no se oculta.
+            "fixed_fee": num(p["fixed_fee"]),
             "provider_accepted_version": o["provider_accepted_version"],
         }
 

@@ -68,43 +68,43 @@ export function NewOrderPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
-        <h1 className="text-xl font-extrabold text-slate-900">
+        <h1 className="titulo-xl text-ink">
           Nuevo pedido con el agente (S01, S08)
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-muted">
           Escribe cuántos litros necesitas, tu zona, horario y presupuesto máximo. Podrás corregir
           la ficha interpretada antes de confirmar.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+        <div className="rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-xs font-semibold text-error">
           {error}
         </div>
       )}
 
       {/* Caja de chat */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+      <section className="rounded-2xl border border-line bg-surface-raised p-4 shadow-2xs">
         <div className="mb-3 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() =>
               void handleSendPrompt(
-                'Necesitamos 5,000 litros para hoy en dos casas contiguas en Col. Del Valle, máximo $1,000 entre ambas.',
+                'Necesito 2,500 litros hoy en Iztapalapa de 4 a 7pm, máximo $1,000 entre las dos casas.',
               )
             }
-            className="rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+            className="rounded-lg bg-turquesa-100 px-3 py-1.5 text-xs font-semibold text-turquesa-700 hover:bg-turquesa-100"
           >
-            Ejemplo Lupita + Ariana (5,000 L · máx $1,000)
+            Ejemplo Lupita (2,500 L · máx $1,000 entre dos)
           </button>
           <button
             type="button"
             onClick={() =>
               void handleSendPrompt(
-                'Necesito 5,000 litros para hoy en Col. Del Valle con presupuesto máximo de $450.',
+                'Necesito 5,000 litros hoy en Iztapalapa con presupuesto máximo de $450.',
               )
             }
-            className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+            className="rounded-lg bg-ambar-50 px-3 py-1.5 text-xs font-semibold text-pendiente hover:bg-ambar-50"
           >
             Probar presupuesto bajo ($450)
           </button>
@@ -121,13 +121,13 @@ export function NewOrderPage() {
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Ej. Necesito 5,000 litros para hoy en Col. Del Valle, máximo $1,000..."
-            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-sky-500 focus:bg-white"
+            placeholder="Ej. Necesito 2,500 litros hoy en Iztapalapa, máximo $1,000..."
+            className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-turquesa-600 focus:bg-surface-raised"
           />
           <button
             type="submit"
             disabled={sending || !text.trim()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-turquesa-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-turquesa-700 active:bg-turquesa-800 disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
             {sending ? 'Leyendo...' : 'Enviar'}
@@ -137,16 +137,16 @@ export function NewOrderPage() {
 
       {/* Burbuja del agente con ficha editable */}
       {draftOrder && (
-        <section className="rounded-2xl border border-sky-200 bg-white p-5 shadow-2xs">
+        <section className="rounded-2xl border border-turquesa-400/40 bg-surface-raised p-5 shadow-2xs">
           <div className="flex items-start gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-turquesa-100 text-turquesa-700">
               <Bot className="h-5 w-5" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-bold text-slate-900">
+              <p className="text-sm font-bold text-ink">
                 Esto es lo que entendí de tu mensaje:
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-ink-subtle">
                 “{draftOrder.raw_text}” — Revisa y corrige cualquier campo antes de confirmar (S08).
               </p>
             </div>
@@ -155,7 +155,7 @@ export function NewOrderPage() {
           <form onSubmit={(e) => void handleConfirm(e)} className="mt-4 space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-ink-muted">
                   Litros totales
                 </label>
                 <input
@@ -164,12 +164,12 @@ export function NewOrderPage() {
                   step={500}
                   value={liters}
                   onChange={(e) => setLiters(Number(e.target.value) || 0)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold"
+                  className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-ink-muted">
                   Presupuesto máximo (MXN)
                 </label>
                 <input
@@ -178,27 +178,27 @@ export function NewOrderPage() {
                   step={50}
                   value={maxBudget}
                   onChange={(e) => setMaxBudget(Number(e.target.value) || 0)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-emerald-700"
+                  className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm font-bold text-aceptado"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Zona / Colonia</label>
+                <label className="block text-xs font-semibold text-ink-muted">Zona / Colonia</label>
                 <input
                   type="text"
                   value={zone}
                   onChange={(e) => setZone(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Horario</label>
+                <label className="block text-xs font-semibold text-ink-muted">Horario</label>
                 <input
                   type="text"
                   value={schedule}
                   onChange={(e) => setSchedule(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm"
                 />
               </div>
             </div>
@@ -206,7 +206,7 @@ export function NewOrderPage() {
             <button
               type="submit"
               disabled={confirming}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 py-3 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-turquesa-600 py-3 text-sm font-bold text-white hover:bg-turquesa-700 active:bg-turquesa-800 disabled:opacity-50"
             >
               <CheckCircle2 className="h-4 w-4" />
               {confirming ? 'Confirmando...' : 'Confirmar ficha e ir al pedido'}

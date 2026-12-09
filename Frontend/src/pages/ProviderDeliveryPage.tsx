@@ -46,7 +46,7 @@ export function ProviderDeliveryPage() {
 
   if (loading && !order) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+      <div className="rounded-2xl border border-line bg-surface-raised p-6 text-center text-sm text-ink-subtle">
         Cargando ruta de entregas...
       </div>
     )
@@ -54,7 +54,7 @@ export function ProviderDeliveryPage() {
 
   if (error || !order) {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-900">
+      <div className="rounded-2xl border border-error/30 bg-error/10 p-6 text-sm text-error">
         {error ?? 'Pedido no encontrado.'}
       </div>
     )
@@ -117,15 +117,15 @@ export function ProviderDeliveryPage() {
         <div>
           <Link
             to="/proveedor"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-turquesa-700 hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Volver a pedidos
           </Link>
-          <h1 className="mt-1 text-xl font-extrabold text-slate-900">
+          <h1 className="mt-1 titulo-xl text-ink">
             Entregas por casa · {order.zone} (P06)
           </h1>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-ink-muted">
             Total acordado: {order.liters.toLocaleString('es-MX')} L ·{' '}
             {order.offer ? `$${order.offer.total_mxn.toLocaleString('es-MX')} MXN` : 'Sin oferta'}
           </p>
@@ -136,8 +136,8 @@ export function ProviderDeliveryPage() {
         </StatusBadge>
       </div>
 
-      <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900">
-        <Lock className="h-4 w-4 shrink-0 text-sky-700" />
+      <div className="flex items-center gap-2 rounded-xl border border-turquesa-400/40 bg-turquesa-100 px-3.5 py-2.5 text-xs text-ink">
+        <Lock className="h-4 w-4 shrink-0 text-turquesa-700" />
         <span>
           Vista repartidor: registra litros y foto por cada parada. Una casa no da por entregada
           toda la ruta y el precio no se modifica aquí.
@@ -145,7 +145,7 @@ export function ProviderDeliveryPage() {
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900">
+        <div className="rounded-xl border border-aceptado/30 bg-aceptado/10 px-4 py-2.5 text-xs font-bold text-aceptado">
           {feedback}
         </div>
       )}
@@ -159,15 +159,15 @@ export function ProviderDeliveryPage() {
           return (
             <div
               key={member.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+              className="rounded-2xl border border-line bg-surface-raised p-4 shadow-2xs"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-sky-700">
+                  <p className="text-xs font-bold text-turquesa-700">
                     Parada #{index + 1} · {member.liters.toLocaleString('es-MX')} L acordados
                   </p>
-                  <h2 className="text-base font-extrabold text-slate-900">{member.name}</h2>
-                  <p className="text-xs text-slate-500">{member.address}</p>
+                  <h2 className="text-base font-extrabold text-ink">{member.name}</h2>
+                  <p className="text-xs text-ink-subtle">{member.address}</p>
                 </div>
 
                 <StatusBadge
@@ -193,7 +193,7 @@ export function ProviderDeliveryPage() {
 
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-ink-muted">
                     Litros entregados en esta casa
                   </label>
                   <input
@@ -207,15 +207,15 @@ export function ProviderDeliveryPage() {
                         [member.id]: { ...draft, liters: Number(e.target.value) || 0 },
                       }))
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold"
+                    className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-ink-muted">
                     Foto de evidencia (cámara o galería)
                   </label>
-                  <label className="mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-sky-400 hover:text-sky-700">
+                  <label className="mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-surface px-3 py-2 text-xs font-semibold text-ink-muted hover:border-turquesa-400 hover:text-turquesa-700">
                     <Camera className="h-4 w-4" />
                     <span>{preview ? 'Cambiar foto' : 'Tomar / subir foto'}</span>
                     <input
@@ -235,7 +235,7 @@ export function ProviderDeliveryPage() {
                 <img
                   src={preview}
                   alt={`Evidencia ${member.name}`}
-                  className="mt-3 max-h-44 rounded-xl border border-slate-200 object-cover"
+                  className="mt-3 max-h-44 rounded-xl border border-line object-cover"
                 />
               )}
 
@@ -250,14 +250,14 @@ export function ProviderDeliveryPage() {
                     }))
                   }
                   placeholder="Nota de descarga..."
-                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="flex-1 rounded-xl border border-line px-3 py-2 text-xs"
                 />
 
                 <button
                   type="button"
                   disabled={!isFunded || savingMemberId === member.id}
                   onClick={() => void handleRegisterDelivery(member.id, member.liters)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-45"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-turquesa-600 px-4 py-2 text-xs font-bold text-white hover:bg-turquesa-700 active:bg-turquesa-800 disabled:opacity-45"
                 >
                   {alreadyDelivered ? (
                     <CheckCircle2 className="h-4 w-4" />

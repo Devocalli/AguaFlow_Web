@@ -1,4 +1,5 @@
-import { CheckCircle2, Droplets, Truck, UserCheck, Users } from 'lucide-react'
+import { CheckCircle2, Truck, UserCheck, Users } from 'lucide-react'
+import { Logo } from '../components/Logo'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getHomePathForRole, useAppAuth } from '../context/authState'
@@ -47,16 +48,17 @@ export function OnboardingPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-surface px-4 py-10">
       <div className="w-full max-w-3xl space-y-6">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-600 text-white">
-            <Droplets className="h-5 w-5" />
+          <div className="mx-auto flex items-center justify-center gap-2">
+            <Logo size={44} />
+            <span className="titulo-lg text-ink">AguaFlow</span>
           </div>
-          <h1 className="mt-3 text-2xl font-extrabold text-slate-900">
+          <h1 className="mt-3 titulo-xl text-ink">
             Elige tu rol en AguaFlow
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-ink-muted">
             Cada hogar acepta, paga y confirma únicamente su propia parte.
           </p>
         </div>
@@ -72,16 +74,16 @@ export function OnboardingPage() {
                 onClick={() => setSelected(item.role)}
                 className={`rounded-2xl border p-4 text-left transition ${
                   active
-                    ? 'border-sky-600 bg-white ring-2 ring-sky-500/20'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
+                    ? 'border-turquesa-600 bg-surface-raised ring-2 ring-turquesa-600/20'
+                    : 'border-line bg-surface-raised hover:border-line-strong'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <Icon className={`h-5 w-5 ${active ? 'text-sky-600' : 'text-slate-500'}`} />
-                  {active && <CheckCircle2 className="h-5 w-5 text-sky-600" />}
+                  <Icon className={`h-5 w-5 ${active ? 'text-turquesa-600' : 'text-ink-subtle'}`} />
+                  {active && <CheckCircle2 className="h-5 w-5 text-turquesa-600" />}
                 </div>
-                <h2 className="mt-3 text-sm font-bold text-slate-900">{item.title}</h2>
-                <p className="mt-1 text-xs text-slate-600">{item.subtitle}</p>
+                <h2 className="mt-3 titulo-md text-ink">{item.title}</h2>
+                <p className="mt-1 text-xs text-ink-muted">{item.subtitle}</p>
               </button>
             )
           })}
@@ -92,7 +94,7 @@ export function OnboardingPage() {
             type="button"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="rounded-xl bg-sky-600 px-8 py-3 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+            className="rounded-xl bg-turquesa-600 px-8 py-3 text-sm font-bold text-white hover:bg-turquesa-700 active:bg-turquesa-800 disabled:opacity-50"
           >
             {saving ? 'Guardando...' : 'Continuar'}
           </button>

@@ -11,6 +11,7 @@ export type OrderStatus =
   | 'delivering'
   | 'completed'
   | 'disputed'
+  | 'cancelled'
 
 export type PaymentState = 'pending' | 'requested' | 'confirmed' | 'refunded'
 

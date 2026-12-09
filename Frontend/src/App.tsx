@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import { AppAuthProvider } from './context/AuthContext'
 import { getHomePathForRole, useAppAuth } from './context/authState'
 import { JoinOrderPage } from './pages/JoinOrderPage'
+import { MyOrdersPage } from './pages/MyOrdersPage'
 import { LoginPage } from './pages/LoginPage'
 import { NewOrderPage } from './pages/NewOrderPage'
 import { OnboardingPage } from './pages/OnboardingPage'
@@ -16,7 +17,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
   if (!isLoaded) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+      <div className="flex min-h-screen items-center justify-center bg-surface text-sm text-ink-subtle">
         Cargando sesión...
       </div>
     )
@@ -56,6 +57,7 @@ export default function App() {
           >
             <Route path="/" element={<RoleHomeRedirect />} />
             <Route path="/pedido/nuevo" element={<NewOrderPage />} />
+            <Route path="/mis-pedidos" element={<MyOrdersPage />} />
             <Route path="/pedido/:id" element={<OrderDetailPage />} />
             <Route path="/unirse/:code" element={<JoinOrderPage />} />
             <Route path="/proveedor" element={<ProviderOrdersPage />} />
