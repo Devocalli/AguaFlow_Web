@@ -74,7 +74,6 @@ interface BOrder {
   funding: { confirmed: number; total: number | null }
   negotiation_log: { round: number; provider: string; provider_id: number; offer: number; message: string | null }[]
   created_at: string | null
-  updated_at?: string | null
   lat?: number | null
   lng?: number | null
   address?: string | null
@@ -304,7 +303,6 @@ export function mapOrder(o: BOrder, me: UserProfile | null): Order {
     negotiation_log: mapLog(o),
     funding: mapFunding(o),
     created_at: o.created_at ?? new Date().toISOString(),
-    updated_at: o.updated_at ?? o.created_at ?? null,
     lat: o.lat ?? null,
     lng: o.lng ?? null,
     address: o.address ?? null,

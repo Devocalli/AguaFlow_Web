@@ -162,25 +162,12 @@ def create_app():
                                                   min_total, wallet_address, clerk_user_id)
                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
                         (
-                            p.get("name") or (f"Pipa de {name}" if name else "Mi pipa"),
-                            p.get("zone") or "Iztapalapa",
+                            p.get("name") or name or "Mi pipa", p.get("zone") or "Iztapalapa",
                             int(p.get("capacity_l") or 10000),
                             p.get("price_per_1000") or 200, p.get("fixed_fee") or 0,
                             p.get("min_total") or 600,
                             p.get("wallet_address") or wallet, g.user_id,
                         ),
-                    ).fetchone()
-            if provider and name:
-                # Una pipa de cuenta real no puede llamarse igual que otra (p. ej. quedó
-                # "Pipas Don Beto" por el nombre demo que usaba el front como respaldo).
-                dup = conn.execute(
-                    "SELECT 1 FROM providers WHERE name = %s AND id <> %s LIMIT 1",
-                    (provider["name"], provider["id"]),
-                ).fetchone()
-                if dup:
-                    provider = conn.execute(
-                        "UPDATE providers SET name = %s WHERE id = %s RETURNING *",
-                        (f"Pipa de {name}", provider["id"]),
                     ).fetchone()
         out = {"id": h["id"], "role": h["role"], "name": h["name"], "address": h["address"]}
         if provider:
@@ -203,7 +190,6 @@ def create_app():
     from routes.delivery import bp as delivery_bp
     from routes.fleet import bp as fleet_bp
     from routes.interview import bp as interview_bp
-    from routes.requests import bp as requests_bp
     from routes.orders import bp as orders_bp
     from routes.payments import bp as payments_bp
 
@@ -212,7 +198,6 @@ def create_app():
     app.register_blueprint(delivery_bp)
     app.register_blueprint(fleet_bp)
     app.register_blueprint(interview_bp)
-    app.register_blueprint(requests_bp)
 
     return app
 

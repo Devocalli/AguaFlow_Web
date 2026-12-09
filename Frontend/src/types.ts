@@ -97,8 +97,6 @@ export interface Order {
   negotiation_log: LogEntry[]
   funding: FundingSummary
   created_at: string
-  /** Último cambio del pedido (para saber cuánto lleva esperando pipa). */
-  updated_at?: string | null
   /** Pedido directo (Pedir pipa): destino, cita y calificación. */
   lat?: number | null
   lng?: number | null
@@ -136,35 +134,6 @@ export interface ProviderOrderItem {
   lng?: number | null
   address?: string | null
   scheduled_at?: string | null
-}
-
-// ------------------------------------------------- solicitudes abiertas (piparo)
-
-export interface OpenRequest {
-  id: number
-  zone: string | null
-  address: string | null
-  lat: number
-  lng: number
-  liters: number
-  households: number
-  organizer_name: string | null
-  time_window: string | null
-  max_budget: number | null
-  status: string
-  waiting_s: number
-  distance_km: number
-  eta_min: number
-  my_quote: number
-  breakdown: { water: number; distance: number; fixed_fee: number }
-  fits_budget: boolean
-  fits_capacity: boolean
-}
-
-export interface OpenRequestsResponse {
-  server_time: number
-  me: { lat: number; lng: number }
-  requests: OpenRequest[]
 }
 
 // ------------------------------------------------------------ pipas en el mapa
