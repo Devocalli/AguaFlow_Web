@@ -95,7 +95,7 @@ export function NewOrderPage() {
             }
             className="rounded-lg bg-turquesa-100 px-3 py-1.5 text-xs font-semibold text-turquesa-700 hover:bg-turquesa-100"
           >
-            Ejemplo Lupita (2,500 L · máx $1,000 entre dos)
+            Ejemplo: 2,500 L hoy · máx $1,000 entre dos
           </button>
           <button
             type="button"
