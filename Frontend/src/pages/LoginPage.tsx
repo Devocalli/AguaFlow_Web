@@ -2,7 +2,7 @@ import { SignIn, SignUp } from '@clerk/react'
 import { Logo } from '../components/Logo'
 import { ArrowRight, Truck, UserCheck, Users } from 'lucide-react'
 import { useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getHomePathForRole, takeNext, useAppAuth } from '../context/authState'
 import type { UserRole } from '../types'
 
@@ -20,7 +20,11 @@ const EMBEDDED_CLERK = {
 
 export function LoginPage() {
   const { isLoaded, isSignedIn, isClerkEnabled, user, signInDemo } = useAppAuth()
-  const [tab, setTab] = useState<'signin' | 'signup'>('signin')
+  const location = useLocation()
+  // Clerk manda aquí con ?modo=registro (p. ej. Google sin cuenta o al pedir el usuario)
+  const [tab, setTab] = useState<'signin' | 'signup'>(() =>
+    new URLSearchParams(location.search).get('modo') === 'registro' ? 'signup' : 'signin',
+  )
   const navigate = useNavigate()
 
   if (isLoaded && isSignedIn) {
@@ -81,6 +85,7 @@ export function LoginPage() {
                 {tab === 'signin' ? (
                   <SignIn
                     routing="hash"
+                    signUpUrl="/login?modo=registro"
                     forceRedirectUrl="/"
                     signUpForceRedirectUrl="/"
                     appearance={EMBEDDED_CLERK}
@@ -88,6 +93,7 @@ export function LoginPage() {
                 ) : (
                   <SignUp
                     routing="hash"
+                    signInUrl="/login"
                     forceRedirectUrl="/"
                     signInForceRedirectUrl="/"
                     appearance={EMBEDDED_CLERK}
