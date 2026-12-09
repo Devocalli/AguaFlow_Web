@@ -1,10 +1,117 @@
 AguaFlow · Diagrama Entidad-Relación
 =====================================
 
-Dos formas de verlo:
-  1) El dibujo ASCII de abajo (se lee en cualquier editor).
-  2) El bloque DBML del final: pégalo en https://dbdiagram.io/d  para verlo
-     como diagrama gráfico.
+Tres formas de verlo:
+  1) MERMAID (abajo, primera sección): copia desde "erDiagram" hasta el final
+     del bloque y pégalo en https://mermaid.live  (o en Notion con un bloque
+     de código tipo "Mermaid", o en GitHub dentro de ```mermaid ... ```).
+  2) El dibujo ASCII (se lee en cualquier editor).
+  3) El bloque DBML del final: pégalo en https://dbdiagram.io/d
+
+Mermaid (copiar desde la línea "erDiagram")
+-------------------------------------------
+erDiagram
+    households ||--o{ orders : "organiza"
+    households ||--o{ order_members : "participa"
+    orders ||--|{ order_members : "tiene"
+    providers |o--o{ orders : "asignada a"
+    orders ||--o{ negotiation_log : "registra"
+    providers ||--o{ negotiation_log : "oferta"
+
+    households {
+        serial id PK
+        text clerk_user_id UK "sub de Clerk"
+        text name
+        text role "solicitante | vecino | proveedor"
+        text address
+        text wallet_address "wallet Tangem EVM"
+        timestamptz created_at
+    }
+
+    providers {
+        serial id PK
+        text name
+        text zone
+        int capacity_l
+        numeric price_per_1000
+        numeric fixed_fee
+        numeric min_total "piso de negociacion"
+        text wallet_address
+        text clerk_user_id UK "dueño de la pipa"
+        boolean active
+        timestamptz created_at
+    }
+
+    orders {
+        serial id PK
+        int organizer_id FK
+        text raw_text
+        int liters_total
+        text zone
+        text time_window
+        numeric max_budget
+        text status "draft offered no_offer accepted funded delivered settled cancelled"
+        int provider_id FK
+        int version
+        int provider_accepted_version
+        numeric total_price
+        text invite_code UK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    order_members {
+        serial id PK
+        int order_id FK
+        int household_id FK
+        int liters
+        numeric share
+        int accepted_version
+        text payment_status "none | confirmed | refunded"
+        text payment_mode "simulated | tangem"
+        text idem_key UK
+        text tx_hash
+        numeric paid_amount
+        timestamptz paid_at
+        int delivered_liters
+        text evidence_url
+        text delivery_status "pending | delivered | confirmed | disputed"
+        int confirmed_liters
+        text note
+    }
+
+    negotiation_log {
+        serial id PK
+        int order_id FK
+        int provider_id FK
+        int round
+        numeric offer
+        text message
+        timestamptz created_at
+    }
+
+Mermaid · máquina de estados de orders.status (opcional)
+-------------------------------------------------------
+stateDiagram-v2
+    [*] --> draft
+    draft --> offered : negotiate con oferta
+    draft --> no_offer : negotiate sin oferta
+    no_offer --> draft : se corrige el pedido
+    offered --> draft : cambia litros o grupo
+    offered --> no_offer : proveedor rechaza
+    offered --> accepted : proveedor y todos aceptan la misma version
+    accepted --> funded : todos pagan
+    funded --> delivered : todos confirman o reclaman
+    delivered --> settled : liquidacion
+    draft --> cancelled
+    offered --> cancelled
+    no_offer --> cancelled
+    accepted --> cancelled : pagos pasan a refunded
+    settled --> [*]
+    cancelled --> [*]
+
+Diagrama ASCII
+--------------
 
                          +---------------------------+
                          |        households         |
