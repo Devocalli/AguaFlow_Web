@@ -33,7 +33,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-950 via-sky-950 to-slate-900 px-4 py-10 text-white">
+    <div className="flex min-h-screen items-center justify-center bg-linear-to-br from-slate-950 via-sky-950 to-slate-900 px-4 py-10 text-white">
       <div className="grid w-full max-w-4xl grid-cols-1 items-center gap-8 md:grid-cols-2">
         <div className="space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full bg-sky-500/20 px-3.5 py-1.5 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/30">
