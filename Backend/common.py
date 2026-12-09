@@ -195,6 +195,7 @@ def serialize_order(conn, order_id: int, household_id: int | None = None) -> dic
             for r in log
         ],
         "created_at": o["created_at"].isoformat() if o["created_at"] else None,
+        "updated_at": o["updated_at"].isoformat() if o["updated_at"] else None,
         "lat": o["lat"],
         "lng": o["lng"],
         "address": o["address"],

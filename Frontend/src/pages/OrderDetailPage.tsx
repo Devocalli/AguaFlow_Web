@@ -62,14 +62,77 @@ export function OrderDetailPage() {
   // Liquidación
   const [settlement, setSettlement] = useState<Settlement | null>(null)
 
-  const myMember = order?.members.find(
-    (m) => m.user_id === user?.id || (user?.role !== 'proveedor' && m.role === user?.role),
-  )
+  // Con la API real cada miembro trae su id ("hh-N" o el del usuario actual); el
+  // emparejamiento por rol solo aplica a los datos locales de demo (mocks).
+  const isMockData = !order?.members.some((m) => m.user_id.startsWith('hh-'))
+  const myMember =
+    order?.members.find((m) => m.user_id === user?.id) ??
+    (isMockData && user?.role !== 'proveedor'
+      ? order?.members.find((m) => m.role === user?.role)
+      : undefined)
 
   const receivedLiters = receivedLitersInput ?? myMember?.liters ?? 0
 
-  const isOrganizer =
-    user?.role === 'solicitante' || (order && user && order.organizer_id === user.id)
+  const isOrganizer = Boolean(
+    order &&
+      user &&
+      (order.organizer_id === user.id || (isMockData && user.role === 'solicitante')),
+  )
+
+  // Si nadie toma el pedido en 2 minutos se sugiere subir el máximo.
+  const WAIT_MS = 2 * 60 * 1000
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [newBudget, setNewBudget] = useState<number | null>(null)
+  const [raising, setRaising] = useState(false)
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 5000)
+    return () => window.clearInterval(t)
+  }, [])
+  const waitingForPipa = Boolean(
+    order &&
+      (order.status === 'no_offer' ||
+        order.status === 'draft' ||
+        order.status === 'confirmed' ||
+        (order.mode === 'direct' && order.status === 'offer_ready' && !order.offer?.provider_accepted)),
+  )
+  const sinceMs = order ? Date.parse(order.updated_at || order.created_at) : NaN
+  const waitedLong = waitingForPipa && Number.isFinite(sinceMs) && nowMs - sinceMs >= WAIT_MS
+  // Sugerencia: el precio más bajo que cotizó alguna pipa (o +15 % si no hay cotizaciones).
+  const quoted = (order?.negotiation_log ?? [])
+    .map((l) => l.price_mxn ?? 0)
+    .filter((p) => order && p > order.max_budget)
+  const suggestedBudget = order
+    ? Math.ceil((quoted.length ? Math.min(...quoted) : order.max_budget * 1.15) / 10) * 10
+    : 0
+
+  async function handleRaiseBudget() {
+    if (!order) return
+    const value = newBudget ?? suggestedBudget
+    if (!(value > order.max_budget)) {
+      showToast('warn', 'El nuevo máximo debe ser mayor al actual.')
+      return
+    }
+    setRaising(true)
+    try {
+      const updated = await request<Order>(`/api/orders/${order.id}`, {
+        method: 'PATCH',
+        body: { max_budget: value },
+      })
+      setOrder(updated)
+      setNewBudget(null)
+      if (updated.mode !== 'direct') {
+        // El agente vuelve a buscar con el nuevo máximo; mientras, las pipas
+        // cercanas también ven la solicitud en su mapa.
+        await handleNegotiate()
+      } else {
+        showToast('ok', `Subiste tu máximo a $${value.toLocaleString('es-MX')} MXN.`)
+      }
+    } catch (err) {
+      showToast('warn', err instanceof Error ? err.message : 'No se pudo subir el máximo.')
+    } finally {
+      setRaising(false)
+    }
+  }
 
   useEffect(() => {
     async function loadSettlement() {
@@ -352,6 +415,55 @@ export function OrderDetailPage() {
         totalMxn={order.offer?.total_mxn ?? 0}
         totalLiters={order.liters}
       />
+
+      {/* Nadie lo toma en 2 min: sugerir subir el máximo */}
+      {isOrganizer && waitedLong && (
+        <section
+          aria-live="polite"
+          className="rounded-2xl border border-ambar-500/50 bg-ambar-50 p-4 text-ink"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-ambar-500" aria-hidden />
+            <div className="space-y-2 text-xs">
+              {order.mode === 'direct' ? (
+                <p className="font-semibold">
+                  La pipa lleva más de 2 minutos sin aceptar tu pedido. Puede que esté ocupada:
+                  prueba con otra pipa en el mapa.
+                </p>
+              ) : (
+                <>
+                  <p className="font-semibold">
+                    Nadie ha tomado tu pedido en más de 2 minutos. Puede que tengas que subir tu
+                    máximo: con ${order.max_budget.toLocaleString('es-MX')} MXN ninguna pipa
+                    acepta.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-1 font-semibold">
+                      Nuevo máximo $
+                      <input
+                        type="number"
+                        min={order.max_budget + 1}
+                        step={10}
+                        value={newBudget ?? suggestedBudget}
+                        onChange={(e) => setNewBudget(Number(e.target.value) || null)}
+                        className="w-24 rounded-lg border border-line bg-surface-raised px-2 py-1 text-xs"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={raising || negotiating}
+                      onClick={() => void handleRaiseBudget()}
+                      className="rounded-xl bg-turquesa-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-turquesa-700 disabled:opacity-50"
+                    >
+                      {raising || negotiating ? 'Buscando...' : 'Subir y volver a buscar'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Log de negociación del agente + Estado no_offer */}
       {order.negotiation_log.length > 0 && (
